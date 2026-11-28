@@ -1,0 +1,27 @@
+# Личные данные — не в репозиторий
+*.pdf
+captures/
+*.pklg
+*.jsonl
+*.log
+
+# Python
+.venv/
+.venv*/
+.emulator-venv/
+__pycache__/
+*.pyc
+
+# Swift / Xcode (проект генерируется из project.yml командой `xcodegen generate`)
+.build/
+DerivedData/
+*.xcodeproj/
+xcuserdata/
+*.xcuserstate
+
+# Инструменты и система
+.serena/
+.DS_Store
+
+# Копия инструкции для ИИ для просмотра (приложение собирает её само)
+README_FOR_AI.preview.md

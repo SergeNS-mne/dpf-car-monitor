@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Главный экран с температурами — макет</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --card: #ffffff; --text: #000; --sec: rgba(60,60,67,.82); --fill: rgba(120,120,128,.16);
+    --green: #1a6e30; --yellow: #9a4500; --orange: #b02e00; --blue: #005f8a; --accent: #0058bd; --red: #c40013;
+    --g-bg: rgba(52,199,89,.16); --y-bg: rgba(255,204,0,.22); --o-bg: rgba(255,149,0,.18); --b-bg: rgba(90,200,250,.2);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; background: #dcdce1; color: var(--text);
+         padding: 20px 16px 40px; }
+  h1.page { font-size: 20px; margin: 0 0 4px; }
+  .lead { color: #555; font-size: 14px; margin: 0 0 18px; max-width: 980px; }
+  .wrap { display: flex; flex-wrap: wrap; gap: 28px; align-items: flex-start; }
+  .phone { width: 440px; max-width: 100%; border-radius: 58px; padding: 12px; background: #111; box-shadow: 0 20px 50px rgba(0,0,0,.3); flex: none; }
+  .screen { border-radius: 48px; overflow: hidden; background: var(--bg); height: 956px; position: relative; display: flex; flex-direction: column; }
+  .status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 0 34px; font-weight: 600; font-size: 16px; flex: none; }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 125px; height: 36px; background: #000; border-radius: 20px; }
+  .nav { display: flex; justify-content: space-between; align-items: center; padding: 2px 16px 6px; flex: none; }
+  .nav h2 { margin: 0; font-size: 32px; font-weight: 700; }
+  .gear { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--card); font-size: 20px; box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .content { padding: 4px 16px 10px; display: flex; flex-direction: column; gap: 10px; flex: 1; }
+  .card { background: var(--card); border-radius: 20px; padding: 14px 16px; position: relative; }
+  .label { color: var(--sec); font-size: 14px; display: flex; align-items: center; gap: 6px; }
+  .info { color: var(--accent); font-size: 13px; }
+  .num { font-variant-numeric: tabular-nums; font-weight: 700; }
+  .unit { font-weight: 600; color: var(--sec); }
+
+  /* Регенерация — компактная */
+  .hero { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, rgba(255,204,0,.30), rgba(255,204,0,.08)); border: 1px solid rgba(255,204,0,.45); }
+  .hero .badge { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: rgba(255,204,0,.3); font-size: 22px; flex: none; }
+  .hero .t1 { color: var(--sec); font-size: 13px; }
+  .hero .t2 { color: var(--yellow); font-size: 24px; font-weight: 700; line-height: 1.1; }
+  .hero .right { margin-left: auto; text-align: right; }
+  .hero .timer { color: var(--yellow); font-weight: 600; font-size: 16px; }
+  .hero .age { color: var(--sec); font-size: 12px; margin-top: 2px; }
+
+  .soot { display: flex; align-items: center; justify-content: space-between; }
+  .soot .num { font-size: 38px; }
+  .chip { display: inline-flex; gap: 4px; align-items: center; background: var(--fill); color: var(--sec); font-size: 12px; font-weight: 500; padding: 3px 8px; border-radius: 999px; margin-top: 4px; }
+  .spark { width: 150px; height: 46px; }
+
+  .two { display: grid; grid-template-columns: 1fr 1px 1fr; gap: 14px; align-items: start; }
+  .vline { background: rgba(60,60,67,.18); align-self: stretch; }
+  .exh .num { font-size: 36px; }
+  .dp-live { font-size: 26px; color: var(--sec); }
+  .note { font-size: 12px; color: var(--sec); margin-top: 2px; }
+  .pill { display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; }
+  .pill.g { color: var(--green); background: var(--g-bg); }
+  .pill.y { color: var(--yellow); background: var(--y-bg); }
+  .pill.o { color: var(--orange); background: var(--o-bg); }
+  .pill.b { color: var(--blue); background: var(--b-bg); }
+
+  /* Три температуры — три отдельные кнопки в одной строке */
+  .temps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .tile { background: var(--card); border-radius: 18px; padding: 10px 12px 10px; }
+  .tile .label { font-size: 13px; }
+  .tile .num { font-size: 28px; line-height: 1.15; }
+  .tile .num .unit { font-size: 15px; }
+  .tile.ref .num { font-size: 26px; }
+
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fill { display: flex; align-items: center; gap: 12px; }
+  .ring { width: 72px; height: 72px; border-radius: 50%; display: grid; place-items: center; flex: none;
+          background: conic-gradient(#ff9500 0 30%, #ffcc00 30% 60%, #34c759 60% 87%, #e5e5ea 87% 100%); }
+  .ring span { width: 56px; height: 56px; border-radius: 50%; background: var(--card); display: grid; place-items: center; font-size: 20px; font-weight: 700; }
+  .avg .num { font-size: 30px; }
+  .last { display: flex; align-items: center; justify-content: space-between; }
+  .last .v { font-size: 15px; font-weight: 600; margin-top: 2px; }
+  .conn { display: flex; align-items: center; gap: 10px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; background: #34c759; flex: none; }
+  .cs { margin-left: auto; color: var(--accent); background: rgba(0,122,255,.1); border-radius: 999px; padding: 7px 12px; font-size: 14px; font-weight: 500; }
+  .btn { background: rgba(120,120,128,.16); color: var(--red); text-align: center; font-size: 17px; padding: 13px; border-radius: 16px; font-weight: 500; }
+
+  /* Подсказки по нажатию */
+  .side { display: flex; flex-direction: column; gap: 18px; max-width: 440px; flex: 1 1 340px; }
+  .pop { background: #fff; border-radius: 18px; padding: 14px 16px; box-shadow: 0 8px 24px rgba(0,0,0,.14); font-size: 14px; line-height: 1.4; }
+  .pop h3 { margin: 0 0 8px; font-size: 16px; }
+  .pop table { width: 100%; border-collapse: collapse; font-size: 13px; margin: 4px 0 8px; }
+  .pop td { padding: 4px 0; border-bottom: 1px solid #eee; vertical-align: top; }
+  .pop td:first-child { width: 42%; font-weight: 600; }
+  .pop p { margin: 6px 0; color: #333; }
+  .pop .mine { background: #f2f2f7; border-radius: 10px; padding: 8px 10px; font-size: 13px; }
+  .tag { font-size: 12px; color: #666; }
+  .changes { background: #fff; border-radius: 18px; padding: 14px 18px; font-size: 14px; line-height: 1.45; }
+  .changes li { margin-bottom: 4px; }
+</style>
+</head>
+<body>
+<h1 class="page">Главный экран: три температуры + перепад в движении — макет</h1>
+<p class="lead">Экран iPhone 16 Pro Max (440 × 956), без прокрутки. Момент: трасса, пассивная регенерация. Справа — что открывается по нажатию.</p>
+
+<div class="wrap">
+  <div class="phone"><div class="screen">
+    <div class="island"></div>
+    <div class="status"><span>15:12</span><span>LTE ▮▮</span></div>
+    <div class="nav"><h2>DPF Monitor</h2><div class="gear">⚙︎</div></div>
+    <div class="content">
+
+      <div class="card hero">
+        <div class="badge">🌡️</div>
+        <div><div class="t1">Регенерация DPF</div><div class="t2">Пассивная</div></div>
+        <div class="right"><div class="timer">⏱ идёт 12 мин</div><div class="age">ответ 2 с назад</div></div>
+      </div>
+
+      <div class="card soot">
+        <div>
+          <div class="label">⁘ Сажа в фильтре</div>
+          <div class="num" style="font-size:38px">8,53 <span class="unit" style="font-size:20px">г</span></div>
+          <div class="chip">↘ −2,1 г за 30 мин</div>
+        </div>
+        <svg class="spark" viewBox="0 0 150 46"><path d="M0 8 L25 10 L50 14 L75 20 L100 27 L125 33 L150 38" fill="none" stroke="#007aff" stroke-width="2.5"/><path d="M0 8 L25 10 L50 14 L75 20 L100 27 L125 33 L150 38 L150 46 L0 46Z" fill="rgba(0,122,255,.15)"/></svg>
+      </div>
+
+      <div class="row">
+        <div class="card fill">
+          <div class="ring"><span>62</span></div>
+          <div><div class="label">Заполнение</div><div class="note">% до регенерации</div></div>
+        </div>
+        <div class="card avg">
+          <div class="label">Между реген.</div>
+          <div class="num">710 <span class="unit" style="font-size:16px">км</span></div>
+          <div class="note">≈ 13 ч 44 мин работы</div>
+        </div>
+      </div>
+
+      <div class="card two exh">
+        <div>
+          <div class="label">🌡 Температура выхлопа <span class="info">ⓘ</span></div>
+          <div class="num" style="color:var(--yellow)">471 <span class="unit" style="font-size:18px">°C</span></div>
+        </div>
+        <div class="vline"></div>
+        <div>
+          <div class="label">↕ Перепад <span class="info">ⓘ</span></div>
+          <div class="num dp-live">5,9 <span class="unit" style="font-size:15px">кПа</span></div>
+          <div class="note">в движении — не оценивается</div>
+          <div class="note">на ХХ 0,7 <span class="pill g">норма</span></div>
+        </div>
+      </div>
+
+      <div class="card last">
+        <div><div class="label">↺ Последняя регенерация</div><div class="v">2 ч назад · 4 мин · 3,5 → 2,3 г · 662 °C</div></div>
+        <span style="color:var(--sec)">›</span>
+      </div>
+
+      <div class="temps">
+        <div class="tile">
+          <div class="label">🛢 Масло <span class="info">ⓘ</span></div>
+          <div class="num">107<span class="unit">°</span></div>
+          <span class="pill g">норма</span>
+        </div>
+        <div class="tile">
+          <div class="label">💧 ОЖ <span class="info">ⓘ</span></div>
+          <div class="num">94<span class="unit">°</span></div>
+          <span class="pill g">норма</span>
+        </div>
+        <div class="tile ref">
+          <div class="label">⚙︎ АКПП <span class="info">ⓘ</span></div>
+          <div class="num">68<span class="unit">°</span></div>
+          <span class="pill g">норма</span>
+        </div>
+      </div>
+
+      <div class="card conn">
+        <div class="dot"></div>
+        <div><div style="font-size:16px">Связь с адаптером есть</div><div class="note">vLinker FD-IOS</div></div>
+        <div class="cs">⇆ Car Scanner</div>
+      </div>
+
+      <div class="btn">Выключить мониторинг</div>
+    </div>
+  </div></div>
+
+  <div class="side">
+    <div class="pop">
+      <h3>Перепад на фильтре</h3>
+      <table>
+        <tr><td>На холостом ходу</td><td>≤ 1,0 кПа — норма · 1–3 — повышен · &gt; 3 — высокий</td></tr>
+        <tr><td>В движении</td><td>растёт с оборотами и нагрузкой — это нормально</td></tr>
+      </table>
+      <p>Чем больше обороты, тем больше газов идёт через фильтр, и перепад растёт. У забитого фильтра он растёт <b>сильнее</b>: двигателю труднее выдыхать, падает мощность, растёт расход. Поэтому фильтр оцениваем только на холостых — там условия всегда одинаковые.</p>
+      <div class="mine">Ваша машина 18.11: холостые <b>0,7 кПа</b>; трасса ~2000 об/мин — <b>5–9 кПа</b> (выше при большей саже); после прожига на холостых <b>0,2 кПа</b>.</div>
+    </div>
+
+    <div class="pop">
+      <h3>Температуры — ориентиры <span class="tag">по нажатию на плитку</span></h3>
+      <table>
+        <tr><td>Масло двигателя</td><td><span class="pill b">прогрев</span> &lt; 70 · <span class="pill g">норма</span> 70–115 · <span class="pill y">внимание</span> 115–130 · <span class="pill o">перегрев</span> &gt; 130</td></tr>
+        <tr><td>ОЖ</td><td><span class="pill b">прогрев</span> &lt; 75 · <span class="pill g">норма</span> 75–105 · <span class="pill y">внимание</span> 105–115 · <span class="pill o">перегрев</span> &gt; 115</td></tr>
+        <tr><td>АКПП (ZF 8HP)</td><td><span class="pill b">холодная</span> &lt; 40 · <span class="pill g">норма</span> 40–100 · <span class="pill y">внимание</span> 100–120 · <span class="pill o">перегрев</span> &gt; 120</td></tr>
+      </table>
+      <p class="tag">Масло на трассе 150+ км/ч у вас 109–110 °C — норма. Красная зона на штатном указателе масла того же двигателя (Peugeot 607 / Citroën C6 3.0 HDi) начинается с 140 °C.</p>
+    </div>
+
+    <div class="changes">
+      <b>Что меняется на экране</b>
+      <ul>
+        <li>Название поднято в одну строку с шестерёнкой.</li>
+        <li>Карточка регенерации — в одну строку: состояние слева, таймер и «ответ N с назад» справа (пояснение «нет свежих данных» — только когда связи нет).</li>
+        <li>Заполнение и «между регенерациями» — сразу под сажей.</li>
+        <li>Новая строка — <b>три отдельные кнопки</b>: Масло, ОЖ, АКПП; цвет и подпись по ориентирам, по нажатию — нормы.</li>
+        <li>Перепад в движении — серым и меньше, с подписью «в движении — не оценивается»; на холостых — как сейчас, крупно с оценкой.</li>
+        <li>Кольцо заполнения и карточки ниже — компактнее; подсказка внизу экрана убрана, пока мониторинг включён.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+</body>
+</html>

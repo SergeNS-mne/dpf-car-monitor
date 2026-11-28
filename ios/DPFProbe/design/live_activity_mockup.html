@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Живая активность — макет</title>
+<style>
+  :root {
+    --green: #30D158; --yellow: #FFD60A; --orange: #FF9F0A; --red: #FF453A;
+    --sec: rgba(235,235,245,.7); --ter: rgba(235,235,245,.55);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px 16px 48px;
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, sans-serif;
+    background: #f2f2f7; color: #1c1c1e;
+  }
+  h1 { font-size: 22px; margin: 0 0 4px; }
+  .lead { color: #6e6e73; margin: 0 0 24px; font-size: 14px; max-width: 900px; }
+  .cols { display: flex; gap: 24px; flex-wrap: wrap; }
+  .col { width: 390px; max-width: 100%; }
+  .col h2 { font-size: 17px; margin: 0 0 10px; }
+  .phone {
+    border-radius: 36px; padding: 18px 12px 20px;
+    background: linear-gradient(160deg, #24324a 0%, #3b2a4a 55%, #1a1a24 100%);
+    color: #fff;
+  }
+  .clock { text-align: center; font-size: 64px; font-weight: 600; letter-spacing: -1px; line-height: 1; margin: 6px 0 2px; opacity: .92; }
+  .date { text-align: center; font-size: 15px; opacity: .8; margin-bottom: 18px; }
+  .label { font-size: 12px; color: #6e6e73; margin: 14px 0 6px 4px; text-transform: uppercase; letter-spacing: .4px; }
+  .phone .label { color: rgba(255,255,255,.55); }
+
+  /* Карточка живой активности */
+  .la {
+    background: rgba(20,20,24,.62); backdrop-filter: blur(20px);
+    border-radius: 22px; padding: 14px 16px 12px;
+  }
+  .la-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 600; }
+  .la-head .st { margin-left: auto; font-weight: 500; font-size: 13px; color: var(--green); }
+  .dot { width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; font-size: 13px; }
+  .regen { display: flex; align-items: baseline; gap: 8px; margin: 10px 0 8px; }
+  .regen b { font-size: 24px; }
+  .regen .timer { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px 6px; }
+  .cell .k { font-size: 11px; color: var(--sec); }
+  .cell .v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .cell .v small { font-size: 13px; font-weight: 600; color: var(--sec); }
+  .cell .n { font-size: 11px; color: var(--ter); white-space: nowrap; }
+  .cell.r { text-align: right; } .cell.c { text-align: center; }
+  .foot { margin-top: 8px; font-size: 11px; color: var(--ter); display: flex; justify-content: space-between; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 8px; font-size: 11px; font-weight: 600; }
+
+  /* Dynamic Island */
+  .di-wrap { display: flex; justify-content: center; }
+  .di-compact {
+    background: #000; border-radius: 22px; height: 37px; width: 250px;
+    display: flex; align-items: center; justify-content: space-between; padding: 0 14px;
+    font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums;
+  }
+  .di-compact .cam { width: 112px; }
+  .di-minimal { display: flex; gap: 10px; justify-content: center; align-items: center; }
+  .di-min-main { background: #000; border-radius: 22px; height: 37px; width: 180px; display: flex; align-items: center; padding: 0 14px; font-size: 13px; color: #8e8e93; }
+  .di-min-dot { background: #000; width: 37px; height: 37px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; }
+  .di-exp {
+    background: #000; border-radius: 40px; padding: 16px 20px 14px; color: #fff;
+  }
+  .di-exp .top { display: flex; justify-content: space-between; align-items: flex-start; }
+  .di-exp .top .big { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1; }
+  .di-exp .top .big small { font-size: 15px; color: var(--sec); }
+  .di-exp .state { font-size: 17px; font-weight: 700; }
+  .di-exp .state .timer { display:block; font-size: 13px; font-weight: 600; margin-top: 3px; }
+  .di-exp .row { display: flex; justify-content: space-between; margin-top: 12px; font-size: 13px; font-variant-numeric: tabular-nums; }
+  .di-exp .row div span { display: block; font-size: 11px; color: var(--sec); }
+  .di-exp .row div b { font-size: 16px; }
+  .phone-black { background: #1c1c1e; border-radius: 36px; padding: 14px 12px 18px; color: #fff; }
+  .notes { margin-top: 28px; max-width: 900px; font-size: 14px; line-height: 1.5; }
+  .notes li { margin-bottom: 6px; }
+  .y { color: var(--yellow); } .o { color: var(--orange); } .g { color: var(--green); }
+</style>
+</head>
+<body>
+<h1>Живая активность DPF Monitor — макет</h1>
+<p class="lead">Экран блокировки и шторка (одна и та же карточка), Dynamic Island свёрнутый и раскрытый. Три состояния: без регенерации, пассивная, активная. Цифры примерные.</p>
+
+<div class="cols">
+
+  <!-- 1. Без регенерации -->
+  <div class="col">
+    <h2>Нет регенерации</h2>
+    <div class="phone">
+      <div class="clock">12:40</div><div class="date">среда, 18 ноября</div>
+      <div class="la">
+        <div class="la-head"><span class="dot" style="background:rgba(48,209,88,.25)">🚗</span>DPF Monitor<span class="st">● связь есть</span></div>
+        <div class="regen"><b class="g">Нет регенерации</b></div>
+        <div class="grid">
+          <div class="cell"><div class="k">Сажа</div><div class="v">14,2 <small>г</small></div><div class="n">↗ +0,4 за 30 мин</div></div>
+          <div class="cell c"><div class="k">Заполнение</div><div class="v">62 <small>%</small></div></div>
+          <div class="cell r"><div class="k">Между реген.</div><div class="v">620 <small>км</small></div></div>
+          <div class="cell"><div class="k">Выхлоп</div><div class="v">214 <small>°C</small></div></div>
+          <div class="cell c"><div class="k">Перепад</div><div class="v">1,4 <small>кПа</small></div></div>
+          <div class="cell r"><div class="k">На ХХ</div><div class="v">0,9 <small>кПа</small></div><div class="n"><span class="pill" style="background:rgba(48,209,88,.2);color:var(--green)">норма</span></div></div>
+        </div>
+        <div class="foot"><span>ответ 2 с назад</span><span></span></div>
+      </div>
+    </div>
+    <div class="label">Dynamic Island — свёрнут</div>
+    <div class="phone-black"><div class="di-wrap"><div class="di-compact"><span class="g">🚗</span><span class="cam"></span><span>14,2 г</span></div></div></div>
+    <div class="label">Dynamic Island — раскрыт (долгое нажатие)</div>
+    <div class="phone-black"><div class="di-exp">
+      <div class="top"><div class="state g">🚗 Нет регенерации</div><div class="big">14,2 <small>г</small></div></div>
+      <div class="row"><div><span>Заполнение</span><b>62 %</b></div><div><span>Выхлоп</span><b>214 °C</b></div><div><span>Перепад</span><b>1,4 кПа</b></div></div>
+    </div></div>
+  </div>
+
+  <!-- 2. Пассивная -->
+  <div class="col">
+    <h2>Пассивная регенерация</h2>
+    <div class="phone">
+      <div class="clock">12:46</div><div class="date">среда, 18 ноября</div>
+      <div class="la">
+        <div class="la-head"><span class="dot" style="background:rgba(255,214,10,.25)">🌡️</span>DPF Monitor<span class="st">● связь есть</span></div>
+        <div class="regen"><b class="y">Пассивная</b><span class="timer y">идёт 6:12</span></div>
+        <div class="grid">
+          <div class="cell"><div class="k">Сажа</div><div class="v">18,6 <small>г</small></div><div class="n">↗ +0,7 за 30 мин</div></div>
+          <div class="cell c"><div class="k">Заполнение</div><div class="v">87 <small>%</small></div></div>
+          <div class="cell r"><div class="k">Между реген.</div><div class="v">620 <small>км</small></div></div>
+          <div class="cell"><div class="k">Выхлоп</div><div class="v y">352 <small>°C</small></div></div>
+          <div class="cell c"><div class="k">Перепад</div><div class="v">1,6 <small>кПа</small></div></div>
+          <div class="cell r"><div class="k">На ХХ</div><div class="v">1,7 <small>кПа</small></div><div class="n"><span class="pill" style="background:rgba(255,214,10,.2);color:var(--yellow)">повышен</span></div></div>
+        </div>
+        <div class="foot"><span>ответ 2 с назад</span><span></span></div>
+      </div>
+    </div>
+    <div class="label">Dynamic Island — свёрнут</div>
+    <div class="phone-black"><div class="di-wrap"><div class="di-compact"><span class="y">🌡️</span><span class="cam"></span><span class="y">352°</span></div></div></div>
+    <div class="label">Dynamic Island — раскрыт</div>
+    <div class="phone-black"><div class="di-exp">
+      <div class="top"><div class="state y">🌡️ Пассивная<span class="timer">идёт 6:12</span></div><div class="big y">352 <small>°C</small></div></div>
+      <div class="row"><div><span>Сажа</span><b>18,6 г</b></div><div><span>Заполнение</span><b>87 %</b></div><div><span>Перепад</span><b>1,6 кПа</b></div></div>
+    </div></div>
+  </div>
+
+  <!-- 3. Активная -->
+  <div class="col">
+    <h2>Активная регенерация</h2>
+    <div class="phone">
+      <div class="clock">13:02</div><div class="date">среда, 18 ноября</div>
+      <div class="la">
+        <div class="la-head"><span class="dot" style="background:rgba(255,159,10,.3)">🔥</span>DPF Monitor<span class="st">● связь есть</span></div>
+        <div class="regen"><b class="o">АКТИВНАЯ</b><span class="timer o">идёт 6:12</span></div>
+        <div class="grid">
+          <div class="cell"><div class="k">Сажа</div><div class="v">16,9 <small>г</small></div><div class="n">↘ −3,1 с начала</div></div>
+          <div class="cell c"><div class="k">Заполнение</div><div class="v">100 <small>%</small></div></div>
+          <div class="cell r"><div class="k">Пробег прожига</div><div class="v">8,2 <small>км</small></div></div>
+          <div class="cell"><div class="k">Выхлоп</div><div class="v o">600 <small>°C</small></div></div>
+          <div class="cell c"><div class="k">Перепад</div><div class="v">2,4 <small>кПа</small></div></div>
+          <div class="cell r"><div class="k">На ХХ</div><div class="v">1,7 <small>кПа</small></div><div class="n"><span class="pill" style="background:rgba(255,214,10,.2);color:var(--yellow)">повышен</span></div></div>
+        </div>
+        <div class="foot"><span>ответ 2 с назад</span><span>не глушите двигатель</span></div>
+      </div>
+    </div>
+    <div class="label">Dynamic Island — свёрнут</div>
+    <div class="phone-black"><div class="di-wrap"><div class="di-compact"><span class="o">🔥</span><span class="cam"></span><span class="o">600°</span></div></div></div>
+    <div class="label">Dynamic Island — раскрыт</div>
+    <div class="phone-black"><div class="di-exp">
+      <div class="top"><div class="state o">🔥 АКТИВНАЯ<span class="timer">идёт 6:12 · 8,2 км</span></div><div class="big o">600 <small>°C</small></div></div>
+      <div class="row"><div><span>Сажа</span><b>16,9 г</b></div><div><span>Заполнение</span><b>100 %</b></div><div><span>Перепад</span><b>2,4 кПа</b></div></div>
+    </div></div>
+    <div class="label">Вместе с навигатором (две активности)</div>
+    <div class="phone-black"><div class="di-minimal"><div class="di-min-main">⬆ 300 м · Пярнуское ш.</div><div class="di-min-dot o">🔥</div></div></div>
+  </div>
+
+</div>
+
+<div class="notes">
+  <b>Что меняется по сравнению с нынешней карточкой</b>
+  <ul>
+    <li>Добавлены <b>температура выхлопа</b> (цвет: обычная / <span class="y">жёлтая выше 250 °C</span> / <span class="o">оранжевая выше 500 °C</span>), <b>перепад</b> сейчас и <b>на холостых</b> с оценкой, <b>средний пробег между регенерациями</b>.</li>
+    <li>При регенерации — <b>таймер «идёт 6:12»</b>, он тикает сам, даже между опросами. При активной вместо среднего пробега — <b>пробег за прожиг</b> и сколько сажи уже сгорело.</li>
+    <li>В свёрнутом островке: без регенерации — сажа в граммах, при регенерации — <b>температура</b> нужным цветом.</li>
+    <li>Когда открыт навигатор, iOS показывает в островке обе активности: навигатор и наш значок-кружок, цвет которого показывает состояние.</li>
+    <li>Значки на макете — эмодзи; в приложении будут системные (машина, термометр, пламя).</li>
+  </ul>
+</div>
+</body>
+</html>

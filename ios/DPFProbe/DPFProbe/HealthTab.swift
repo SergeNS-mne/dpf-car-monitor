@@ -1,0 +1,580 @@
+import SwiftUI
+import Charts
+import ProbeCore
+
+// Вкладка «Состояние» (дизайн утверждён владельцем 21.11.2026): белые раскрывающиеся карточки, стрелка слева,
+// серый значок, справа в заголовке — слово-статус; цветом только статус и графики (DESIGN.md).
+// Данные — `ProbeModel.health` (читается группами в опросе: раз в 60 с, при открытой вкладке — раз в 10 с).
+// Демо для снимков: `-demoDPF passive -openState [-expand=oil,suspension]`.
+
+enum HealthBlock: String, CaseIterable, Identifiable {
+    case oil, cooling, turbo, egr, injectors, gearbox, suspension, tyres
+    var id: String { rawValue }
+
+    var title: LocalizedStringKey {
+        switch self {
+        case .oil: return "Масло"
+        case .cooling: return "Охлаждение и питание"
+        case .turbo: return "Турбина и наддув"
+        case .egr: return "EGR"
+        case .injectors: return "Форсунки"
+        case .gearbox: return "Коробка"
+        case .suspension: return "Пневмоподвеска"
+        case .tyres: return "Шины"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .oil: return "drop"
+        case .cooling: return "thermometer.medium"
+        case .turbo: return "fan"
+        case .egr: return "arrow.triangle.2.circlepath"
+        case .injectors: return "syringe"
+        case .gearbox: return "gearshape.2"
+        case .suspension: return "car.side"
+        case .tyres: return "circle.circle"
+        }
+    }
+}
+
+extension HealthStatus {
+    var word: LocalizedStringKey {
+        switch self {
+        case .ok: return "норма"
+        case .watch: return "внимание"
+        case .alert: return "проверить"
+        case .noData: return "нет данных"
+        }
+    }
+    var color: Color {
+        switch self {
+        case .ok: return Color(red: 0.10, green: 0.50, blue: 0.20)   // status-green-text
+        case .watch: return .orange
+        case .alert: return .red
+        case .noData: return .secondary
+        }
+    }
+}
+
+struct HealthTab: View {
+    @ObservedObject var model: ProbeModel
+    @State private var expanded: Set<HealthBlock> = {
+        guard let arg = ProcessInfo.processInfo.arguments.first(where: { $0.hasPrefix("-expand=") }) else { return [] }
+        return Set(arg.dropFirst("-expand=".count).split(separator: ",").compactMap { HealthBlock(rawValue: String($0)) })
+    }()
+
+    private var blocks: [HealthBlock] {
+        HealthBlock.allCases.filter { b in
+            switch b {
+            case .tyres: return model.health.tyresBar != nil
+            default: return true
+            }
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 8) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Состояние")
+                        .font(.system(size: 25, weight: .bold))
+                        .accessibilityAddTraits(.isHeader)
+                    TimelineView(.periodic(from: .now, by: 30)) { ctx in
+                        Text(subtitle(now: ctx.date))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.top, 8)
+                .padding(.bottom, 2)
+                ForEach(blocks) { block in
+                    HealthCard(block: block, model: model, expanded: expanded.contains(block)) {
+                        withAnimation(.easeInOut(duration: 0.25)) {
+                            if expanded.contains(block) { expanded.remove(block) } else { expanded.insert(block) }
+                        }
+                    }
+                }
+                if model.health.tyresBar == nil {
+                    Text("Шины появятся, если на машине есть датчики давления.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, 4)
+                        .padding(.top, 2)
+                }
+            }
+            .padding(.horizontal, CardInset.margin)
+            .padding(.bottom, 16)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background(Color(.systemGroupedBackground))
+    }
+
+    private func subtitle(now: Date) -> String {
+        guard let at = model.healthUpdatedAt else {
+            return String(localized: "Данных ещё нет — включите мониторинг и заведите двигатель")
+        }
+        let warm = (model.coolantC ?? 0) >= 70
+        let ago = RegenFormat.ago(at, now: now)
+        return warm ? String(localized: "двигатель прогрет · обновлено \(ago)") : String(localized: "обновлено \(ago)")
+    }
+}
+
+// MARK: - Карточка
+
+private struct HealthCard: View {
+    let block: HealthBlock
+    @ObservedObject var model: ProbeModel
+    let expanded: Bool
+    let toggle: () -> Void
+
+    private var h: HealthSnapshot { model.health }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button(action: toggle) {
+                VStack(alignment: .leading, spacing: 2) {
+                    HStack(spacing: 8) {
+                        DisclosureChevron(expanded: expanded)
+                        Image(systemName: block.icon)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
+                            .frame(width: 20)
+                        Text(block.title).font(.headline)
+                        Spacer(minLength: 4)
+                        Text(status.word)
+                            .font(.footnote.weight(.semibold))
+                            .foregroundStyle(status.color)
+                    }
+                    Text(summary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .padding(.leading, CardInset.chevronColumn + 28)
+                }
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityValue(expanded ? Text("раскрыто") : Text("свёрнуто"))
+
+            if expanded {
+                VStack(alignment: .leading, spacing: 8) {
+                    Divider()
+                    details
+                }
+                .padding(.leading, CardInset.chevronColumn)
+                .transition(.opacity)
+            }
+        }
+        .padding(.vertical, 2)
+        .card()
+    }
+
+    // MARK: Оценка и строка под заголовком
+
+    /// «прошлые: 142 · 142 мм · стоял 15 мин» — два предыдущих пуска и стоянка перед последним.
+    private var startCaption: String {
+        let h = model.oilStartHistory
+        var parts: [String] = []
+        let prev = h.dropLast().suffix(2).reversed().map { "\($0.levelMM)" }
+        parts.append(prev.isEmpty ? String(localized: "первый замер")
+                                  : String(localized: "прошлые: \(prev.joined(separator: " · ")) мм"))
+        if let m = h.last?.standingMin {
+            parts.append(m >= 60 ? String(localized: "стоял \(m / 60) ч \(m % 60) мин") : String(localized: "стоял \(m) мин"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    /// Норма высоты осей — медиана прошлых стоянок на стандартной высоте (`HealthHistory.heightBaseline`).
+    private var heightBase: (front: Int, rear: Int)? { HealthHistory.heightBaseline(model.suspensionHistory) }
+
+    /// «93 ед. · норма 93»; пока стоянок мало — «93 ед. · запоминаю норму».
+    private func heightText(_ v: Int?, base: Int?) -> String? {
+        guard let v else { return nil }
+        return base.map { String(localized: "\(v) ед. · норма \($0)") } ?? String(localized: "\(v) ед. · запоминаю норму")
+    }
+
+    /// Оранжевая — ось на стандартной высоте ушла от нормы больше допуска (`HealthHistory.heightOff`).
+    private func heightColor(_ v: Int?, base: Int?) -> Color? {
+        guard h.rideMode == 1, let v, let base, abs(v - base) > HealthHistory.heightTolerance else { return nil }
+        return .orange
+    }
+
+    /// «93 · 117 ед.» — спереди и сзади: разные датчики, их числа между собой не сравниваются.
+    private func dotPair(_ f: Int?, _ r: Int?) -> String? {
+        guard let f, let r else { return nil }
+        return String(localized: "\(f) · \(r) ед.")
+    }
+
+    /// «стоял 14 ч 5 мин» — сколько машина стояла между замерами.
+    private func startCaption(_ s: SuspensionStartSample) -> String? {
+        guard let m = s.standingMin else { return nil }
+        return m >= 60 ? String(localized: "стоял \(m / 60) ч \(m % 60) мин") : String(localized: "стоял \(m) мин")
+    }
+
+    /// «установлен интервал 8 000 км · ТО на 162 671 км» (дата ТО — если сброс заметило приложение).
+    private func ownCaption(_ own: Int) -> String {
+        var parts = [String(localized: "установлен интервал \(own.formatted()) км")]
+        if let odo = model.oilService.serviceOdometerKm {
+            parts.append(model.oilService.serviceDate.map {
+                String(localized: "ТО \($0.formatted(date: .abbreviated, time: .omitted)) на \(odo.formatted()) км")
+            } ?? String(localized: "ТО на \(odo.formatted()) км"))
+        }
+        return parts.joined(separator: " · ")
+    }
+
+    private var suspensionDiffs: (front: Double?, rear: Double?) { HealthHistory.sideDifferences(model.suspensionHistory) }
+    private var heightOff: Bool {
+        h.rideMode == 1 && HealthHistory.heightOff(front: h.heightFront, rear: h.heightRear,
+                                                   baseline: HealthHistory.heightBaseline(model.suspensionHistory))
+    }
+
+    private var status: HealthStatus {
+        switch block {
+        case .oil:
+            // Температура масла — по тем же нормам, что плитка «Масло» на главном экране (FluidNorms).
+            let temp: HealthStatus
+            switch model.oilC.flatMap({ FluidNorms.level(.oil, $0) }) {
+            case .overheat?: temp = .alert
+            case .attention?: temp = .watch
+            case nil: temp = .noData
+            default: temp = .ok
+            }
+            // Свой интервал включён — «внимание» и «проверить» по нему, иначе по ТО машины.
+            return max(HealthRules.oil(volumeL: model.oilSettled?.volumeL, serviceKm: model.ownOilRemainingKm ?? h.serviceKm,
+                                       baselineL: model.oilBaselineL), temp)
+        case .cooling: return HealthRules.cooling(coolantC: model.coolantC, volts: h.ecuVolts)
+        case .turbo:
+            return model.vaneStatus == .noData ? HealthRules.tracking(desired: h.vaneDesired, actual: h.vaneActual) : model.vaneStatus
+        case .egr:
+            let t = model.egrStatus == .noData ? HealthRules.tracking(desired: h.egrDesired, actual: h.egrActual) : model.egrStatus
+            // Только клапан «задано → факт»: байпас по температуре газов не оценивается (решение владельца 23.11).
+            return t
+        case .injectors: return HealthRules.injectors(h.injectorTrimsMg)
+        case .gearbox:
+            return HealthRules.gearbox(atfC: model.atfC, overheats: [h.overheatsATF, h.overheatsOil, h.overheatsCoolant])
+        case .suspension:
+            guard h.rideMode != nil || h.springsRaw != nil else { return .noData }
+            let d = suspensionDiffs
+            if d.front == nil, d.rear == nil { return heightOff ? .watch : .ok }   // ещё нет замеров на стоянке
+            return HealthRules.suspension(frontDiffPct: d.front, rearDiffPct: d.rear, heightOff: heightOff)
+        case .tyres: return HealthRules.tyres(h.tyresBar)
+        }
+    }
+
+    private var summary: String {
+        let noData = String(localized: "нет данных — включите мониторинг")
+        switch block {
+        case .oil:
+            guard model.oilC != nil || model.oilSettled != nil else { return noData }
+            // Главное — температура; объём — только верный замер на стоянке, уровень в мм — в подробностях.
+            return join([model.oilC.map { "\(Int($0)) °C" },
+                         model.oilSettled?.volumeL.map { String(localized: "\(one($0)) л") },
+                         model.ownOilRemainingKm.map { String(localized: "до замены \($0.formatted()) км") }
+                            ?? h.serviceKm.map { String(localized: "до ТО \($0.formatted()) км") }])
+        case .cooling:
+            guard model.coolantC != nil || h.headC != nil else { return noData }
+            return join([model.coolantC.map { String(localized: "ОЖ \(Int($0)) °C") },
+                         h.headC.map { String(localized: "ГБЦ \(Int($0)) °C") },
+                         h.ecuVolts.map { String(localized: "сеть \(one($0)) В") }])
+        case .turbo:
+            guard let d = h.vaneDesired, let a = h.vaneActual else { return noData }
+            var s = String(localized: "лопатки \(Int(d.rounded())) → \(Int(a.rounded())) %")
+            if let bd = h.boostDesiredKPa, let ba = h.boostActualKPa {
+                s += " · " + String(localized: "наддув \(Int(bd.rounded())) / \(Int(ba.rounded())) кПа")
+            }
+            return s
+        case .egr:
+            guard let d = h.egrDesired, let a = h.egrActual else { return noData }
+            return join([String(localized: "клапан \(one(d)) → \(one(a)) %"), bypassWord])
+        case .injectors:
+            guard let t = h.injectorTrimsMg, let m = t.map(abs).max() else { return noData }
+            return String(localized: "6 цилиндров · разброс ±\(one(m)) мг")
+        case .gearbox:
+            let counts = [h.overheatsATF, h.overheatsOil, h.overheatsCoolant].compactMap { $0 }
+            guard model.atfC != nil || !counts.isEmpty else { return noData }
+            let over = counts.contains { $0 > 0 }
+                ? String(localized: "перегревы: АКПП \(h.overheatsATF ?? 0) · масло \(h.overheatsOil ?? 0) · ОЖ \(h.overheatsCoolant ?? 0)")
+                : String(localized: "перегревов не было")
+            return join([model.atfC.map { "\(Int($0)) °C" }, over])
+        case .suspension:
+            guard h.rideMode != nil || h.springsRaw != nil else { return noData }
+            let d = suspensionDiffs
+            let sides: String
+            if let m = [d.front, d.rear].compactMap({ $0 }).max() {
+                sides = m > 15 ? String(localized: "стороны расходятся на \(Int(m.rounded())) %") : String(localized: "стороны ровные")
+            } else {
+                sides = String(localized: "сравнение — после замеров на стоянке")
+            }
+            return join([rideModeName, sides])
+        case .tyres:
+            guard let t = h.tyresBar else { return noData }
+            return t.map { $0.isFinite ? one($0) : "—" }.joined(separator: " · ") + " " + String(localized: "бар")
+        }
+    }
+
+    private var bypassWord: String? {
+        guard let c = h.bypassCommand else { return nil }
+        return c >= 50 ? String(localized: "байпас открыт") : String(localized: "байпас закрыт")
+    }
+
+    private var rideModeName: String? {
+        switch h.rideMode {
+        case 1: return String(localized: "стандартный")
+        case 2: return String(localized: "внедорожный")
+        case 4: return String(localized: "посадочный")
+        case 60: return String(localized: "скоростной")   // 0x3C — Speed Lowering (брошюры Land Rover RRS MY2018/2020)
+        case 13: return String(localized: "транспортный")
+        case let m?: return String(localized: "режим высоты \(m)")
+        case nil: return nil
+        }
+    }
+
+    // MARK: Подробности
+
+    @ViewBuilder private var details: some View {
+        switch block {
+        case .oil:
+            DetailRow("Уровень", model.oilSettled.map { String(localized: "\($0.levelMM) мм") })
+            DetailRow("Объём", model.oilSettled?.volumeL.map { String(localized: "\(one($0)) л") })
+            DetailRow("Замер", model.oilSettled.map { $0.date.formatted(date: .abbreviated, time: .shortened) })
+            DetailRow("Обычный объём", model.oilBaselineL.map { String(localized: "\(one($0)) л") })
+            DetailRow("Температура", model.oilC.map { "\(Int($0)) °C" })
+            // «До ТО» — заводской показатель машины, всегда (решение владельца 22.11). Свой интервал включён —
+            // ниже ещё строка «До замены масла» с подписью, какой интервал установлен.
+            DetailRow("До ТО", h.serviceKm.map { String(localized: "\($0.formatted()) км") })
+            if let left = model.ownOilRemainingKm, let own = model.ownOilInterval {
+                DetailRow("До замены масла", String(localized: "\(left.formatted()) км"))
+                Caption(ownCaption(own))
+            }
+            if let cut = model.serviceShortenedKm {
+                DetailRow("Машина сократила интервал", String(localized: "на \(cut.formatted()) км"))
+                Caption(String(localized: "возможно, из-за топлива в масле"))
+            }
+            if let last = model.oilStartHistory.last {
+                DetailRow("Уровень при пуске", String(localized: "\(last.levelMM) мм"))
+                Caption(startCaption)
+            }
+            if model.oilHistory.count >= 2 {
+                TrendChart(title: String(localized: "Уровень на горячем двигателе по поездкам, мм"),
+                           values: model.oilHistory.suffix(20).map { Double($0.levelMM) })
+            }
+            if model.oilStartHistory.count >= 5 {
+                TrendChart(title: String(localized: "Уровень при пуске по пускам, мм"),
+                           values: model.oilStartHistory.suffix(20).map { Double($0.levelMM) })
+            }
+            Note("Уровень меряется, когда машина постоит 3 минуты на холостых или после запуска: на ходу масло разносится по двигателю и датчик занижает. Обычный объём — по вашим прошлым замерам; на 0,5 л ниже — расход или течь, выше — возможно, в масло попадает топливо. Уровень при пуске — в первые секунды после пуска, когда всё масло в поддоне (как щуп после стоянки); его рост от пуска к пуску — признак топлива в масле. Замер бывает, если включить зажигание и подождать 10–20 с до пуска.")
+        case .cooling:
+            DetailRow("Охлаждающая жидкость", model.coolantC.map { "\(Int($0)) °C" })
+            DetailRow("Головка блока", h.headC.map { "\(Int($0)) °C" })
+            DetailRow("Топливо", h.fuelC.map { "\(Int($0)) °C" })
+            DetailRow("Напряжение сети", h.ecuVolts.map { String(localized: "\(one($0)) В") })
+        case .turbo:
+            TargetBar(title: String(localized: "Лопатки турбины"), target: h.vaneDesired, actual: h.vaneActual)
+            DetailRow("Наддув: задано / факт", pair(h.boostDesiredKPa, h.boostActualKPa, unit: String(localized: "кПа")))
+            DetailRow("Расход воздуха", h.mafGs.map { String(localized: "\(one($0)) г/с") })
+            DetailRow("Воздух после интеркулера", h.chargeAirC.map { "\(Int($0)) °C" })
+            Note("100 % — лопатки закрыты. На холостых 70–85 %, под нагрузкой открываются. Задано и факт должны совпадать.")
+        case .egr:
+            TargetBar(title: String(localized: "Клапан EGR"), target: h.egrDesired, actual: h.egrActual)
+            DetailRow("Байпас охладителя", h.bypassCommand.map { $0 >= 50 ? String(localized: "открыт") : String(localized: "закрыт") })
+            DetailRow("Температура газов EGR", h.egrGasC.map { "\(Int($0)) °C" })
+            Note("Факт обычно на 2–4 % выше заданного — это норма. Короткие скачки при разгоне не считаются: «внимание» — расхождение больше 8 % два чтения подряд. Байпас показан для сведения: по температуре газов его исправность не оценивается — она больше зависит от нагрузки, чем от байпаса.")
+        case .injectors:
+            if let t = h.injectorTrimsMg {
+                Text("Поправка топлива по цилиндрам, мг · ноль посередине")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                ForEach(Array(t.enumerated()), id: \.offset) { i, v in
+                    CylinderBar(number: i + 1, value: v, limit: 4)
+                }
+            }
+            DetailRow("Давление в рампе: задано / факт", pair(h.railDesiredMPa, h.railActualMPa, unit: String(localized: "МПа")))
+        case .gearbox:
+            DetailRow("Температура АКПП", model.atfC.map { "\(Int($0)) °C" })
+            DetailRow("Перегревы АКПП / масла / ОЖ",
+                      h.overheatsATF.map { "\($0) / \(h.overheatsOil ?? 0) / \(h.overheatsCoolant ?? 0)" })
+        case .suspension:
+            DetailRow("Режим подвески", rideModeName)
+            DetailRow("Давление перед: лев. / прав.", springs(0, 1))
+            DetailRow("Давление зад: лев. / прав.", springs(2, 3))
+            // Каждая ось — со своей нормой (числа переднего и заднего датчиков между собой не сравниваются);
+            // ушла от нормы — строка оранжевая (вместо строки «Посадка кузова», решение владельца 26.11).
+            DetailRow("Высота спереди", heightText(h.heightFront, base: heightBase?.front), color: heightColor(h.heightFront, base: heightBase?.front))
+            DetailRow("Высота сзади", heightText(h.heightRear, base: heightBase?.rear), color: heightColor(h.heightRear, base: heightBase?.rear))
+            let d = suspensionDiffs
+            DetailRow("Разница сторон", (d.front != nil || d.rear != nil)
+                      ? String(localized: "перед \(Int((d.front ?? 0).rounded())) % · зад \(Int((d.rear ?? 0).rounded())) %") : nil)
+            if let s = model.suspensionStartHistory.last {
+                if let b = s.before {
+                    DetailRow("Перед стоянкой: спереди / сзади", dotPair(b.heightFront, b.heightRear))
+                }
+                DetailRow("При пуске: спереди / сзади", dotPair(s.atStart.heightFront, s.atStart.heightRear))
+                if let c = startCaption(s) { Caption(c) }
+            }
+            Note("Давление и высота — в единицах блока подвески, без перевода в бары и мм. Если при пуске высота сильно отличается от высоты перед стоянкой, — подвеска травит воздух. «Скоростной» — от 105 км/ч машина сама опускается примерно на 1,5 см и поднимается при замедлении.")
+        case .tyres:
+            let names = [String(localized: "Перед лев."), String(localized: "Перед прав."),
+                         String(localized: "Зад лев."), String(localized: "Зад прав.")]
+            ForEach(0..<4, id: \.self) { i in
+                DetailRowText(names[i], (h.tyresBar?[i]).flatMap { $0.isFinite ? String(localized: "\(one($0)) бар") : nil })
+            }
+        }
+    }
+
+    private func springs(_ l: Int, _ r: Int) -> String? {
+        guard let b = h.springsRaw, b[l].isFinite, b[r].isFinite else { return nil }
+        return String(localized: "\(Int(b[l])) / \(Int(b[r])) ед.")
+    }
+
+    private func pair(_ a: Double?, _ b: Double?, unit: String) -> String? {
+        guard let a, let b else { return nil }
+        return "\(one(a)) / \(one(b)) \(unit)"
+    }
+}
+
+private func one(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
+private func join(_ parts: [String?]) -> String { parts.compactMap { $0 }.joined(separator: " · ") }
+
+// MARK: - Строки и графики
+
+private struct DetailRow: View {
+    let title: LocalizedStringKey
+    let value: String?
+    var color: Color? = nil
+    init(_ title: LocalizedStringKey, _ value: String?, color: Color? = nil) { self.title = title; self.value = value; self.color = color }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value ?? "—").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(color ?? .primary)
+        }
+    }
+}
+
+private struct DetailRowText: View {
+    let title: String
+    let value: String?
+    init(_ title: String, _ value: String?) { self.title = title; self.value = value }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).font(.subheadline).foregroundStyle(.secondary)
+            Spacer(minLength: 8)
+            Text(value ?? "—").font(.subheadline.weight(.semibold)).monospacedDigit()
+        }
+    }
+}
+
+/// Мелкая серая подпись под строкой подробностей.
+private struct Caption: View {
+    let text: String
+    init(_ text: String) { self.text = text }
+    var body: some View {
+        Text(verbatim: text).font(.caption).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, -6)
+    }
+}
+
+private struct Note: View {
+    let text: LocalizedStringKey
+    init(_ text: LocalizedStringKey) { self.text = text }
+    var body: some View {
+        Text(text).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+/// «Задано → факт»: дорожка, заливка — факт, тонкая черта — задано.
+private struct TargetBar: View {
+    let title: String
+    let target: Double?
+    let actual: Double?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(title).font(.subheadline).foregroundStyle(.secondary)
+                Spacer(minLength: 8)
+                if let t = target, let a = actual {
+                    Text("задано \(Int(t.rounded())) · факт \(Int(a.rounded())) %")
+                        .font(.subheadline.weight(.semibold))
+                        .monospacedDigit()
+                } else {
+                    Text(verbatim: "—").font(.subheadline.weight(.semibold))
+                }
+            }
+            GeometryReader { g in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(.tertiarySystemFill))
+                    if let a = actual {
+                        Capsule().fill(Color.accentColor.opacity(0.6))
+                            .frame(width: max(6, g.size.width * min(max(a, 0), 100) / 100))
+                    }
+                    if let t = target {
+                        Rectangle().fill(Color.primary.opacity(0.7))
+                            .frame(width: 2, height: 12)
+                            .offset(x: g.size.width * min(max(t, 0), 100) / 100 - 1)
+                    }
+                }
+            }
+            .frame(height: 8)
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
+/// Поправка цилиндра: от нуля посередине влево (минус) или вправо (плюс).
+private struct CylinderBar: View {
+    let number: Int
+    let value: Double
+    let limit: Double
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Text("\(number)").font(.subheadline.weight(.semibold)).monospacedDigit().frame(width: 14)
+            GeometryReader { g in
+                let half = g.size.width / 2
+                let w = min(abs(value) / limit, 1) * half
+                ZStack(alignment: .leading) {
+                    Capsule().fill(Color(.tertiarySystemFill))
+                    Capsule().fill(Color.accentColor.opacity(0.6))
+                        .frame(width: max(4, w))
+                        .offset(x: value >= 0 ? half : half - w)
+                    Rectangle().fill(Color.primary.opacity(0.5)).frame(width: 1.5, height: 12).offset(x: half - 0.75)
+                }
+            }
+            .frame(height: 8)
+            Text(value.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always())))
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .frame(width: 48, alignment: .trailing)
+        }
+    }
+}
+
+/// Мини-график — как график сажи на главном экране.
+private struct TrendChart: View {
+    let title: String
+    let values: [Double]
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).font(.caption).foregroundStyle(.secondary)
+            let lo = (values.min() ?? 0) - 2, hi = (values.max() ?? 1) + 2
+            Chart(Array(values.enumerated()), id: \.offset) { i, v in
+                LineMark(x: .value("", i), y: .value("", v))
+                    .foregroundStyle(Color.accentColor)
+                    .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
+                PointMark(x: .value("", i), y: .value("", v))
+                    .foregroundStyle(Color.accentColor)
+                    .symbolSize(14)
+            }
+            .chartXAxis(.hidden)
+            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
+            .chartYScale(domain: lo...hi)
+            .frame(height: 60)
+        }
+    }
+}

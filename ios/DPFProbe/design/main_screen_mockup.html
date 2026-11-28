@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DPF Monitor — макет</title>
+<style>
+  :root {
+    --bg: #f2f2f7; --card: #ffffff; --text: #000; --sec: rgba(60,60,67,.6); --fill: rgba(120,120,128,.16);
+    --green: #34c759; --yellow: #ffcc00; --orange: #ff9500; --gray: #8e8e93; --accent: #007aff; --red: #ff3b30;
+  }
+  :root[data-theme="dark"] {
+    --bg: #000; --card: #1c1c1e; --text: #fff; --sec: rgba(235,235,245,.6); --fill: rgba(118,118,128,.24);
+    --green: #30d158; --yellow: #ffd60a; --orange: #ff9f0a; --gray: #8e8e93; --accent: #0a84ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; background: #d9d9de; color: var(--text);
+         display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 16px; }
+  :root[data-theme="dark"] body { background: #2a2a2e; }
+  .controls { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; font-size: 14px; }
+  .controls button { border: 0; border-radius: 999px; padding: 7px 14px; background: #fff; cursor: pointer; font: inherit; }
+  .controls button.on { background: #007aff; color: #fff; }
+  .phone { width: 393px; max-width: 100%; border-radius: 54px; padding: 12px; background: #111; box-shadow: 0 20px 50px rgba(0,0,0,.35); }
+  .screen { border-radius: 44px; overflow: hidden; background: var(--bg); height: 820px; overflow-y: auto; position: relative; }
+  .status { height: 54px; display: flex; justify-content: space-between; align-items: center; padding: 0 30px; font-weight: 600; font-size: 16px; }
+  .island { position: absolute; top: 11px; left: 50%; transform: translateX(-50%); width: 125px; height: 36px; background: #000; border-radius: 20px; }
+  .nav { display: flex; justify-content: space-between; align-items: flex-end; padding: 4px 16px 8px; }
+  .nav h1 { margin: 0; font-size: 34px; font-weight: 700; letter-spacing: .3px; }
+  .gear { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; color: var(--accent); font-size: 22px; }
+  .content { padding: 4px 16px 24px; display: flex; flex-direction: column; gap: 12px; }
+  .card { background: var(--card); border-radius: 22px; padding: 16px; position: relative; overflow: hidden; }
+  .card.tinted { border: 1px solid color-mix(in srgb, var(--tint) 35%, transparent); }
+  .card.tinted::before { content: ""; position: absolute; inset: 0; background: linear-gradient(135deg, color-mix(in srgb, var(--tint) 28%, transparent), color-mix(in srgb, var(--tint) 6%, transparent)); pointer-events: none; }
+  .card > * { position: relative; }
+  .label { color: var(--sec); font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .rounded { font-family: ui-rounded, "SF Pro Rounded", -apple-system, system-ui, sans-serif; }
+  .hero-top { display: flex; align-items: center; gap: 14px; }
+  .badge { width: 62px; height: 62px; border-radius: 50%; display: grid; place-items: center; font-size: 30px;
+           background: color-mix(in srgb, var(--tint) 20%, transparent); color: var(--tint); }
+  .badge.pulse { animation: pulse 1.4s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .45; transform: scale(.94); } }
+  .hero-title { font-size: 28px; font-weight: 700; color: var(--tint); }
+  .expl { color: var(--sec); font-size: 13px; margin: 12px 0 10px; line-height: 1.35; }
+  .age { color: var(--sec); font-size: 12px; }
+  .soot { display: flex; align-items: center; gap: 12px; }
+  .big { font-size: 44px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .unit { font-size: 20px; font-weight: 600; color: var(--sec); }
+  .chip { display: inline-flex; gap: 4px; align-items: center; background: var(--fill); color: var(--sec); font-size: 12px; font-weight: 500;
+          padding: 4px 8px; border-radius: 999px; margin-top: 6px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .ring { width: 104px; height: 104px; margin: 10px auto 8px; position: relative; display: grid; place-items: center; }
+  .ring .num { font-size: 30px; font-weight: 700; text-align: center; line-height: 1; }
+  .ring .pct { font-size: 12px; font-weight: 600; color: var(--sec); display: block; margin-top: 2px; }
+  .cap { color: var(--sec); font-size: 11px; line-height: 1.3; }
+  .avg .big { font-size: 34px; }
+  .small { color: var(--sec); font-size: 12px; }
+  .conn { display: flex; align-items: center; gap: 10px; padding: 14px; }
+  .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--green); flex: none; }
+  .btn { background: var(--card); color: var(--red); text-align: center; font-size: 17px; padding: 14px; border-radius: 14px; font-weight: 500; }
+  .hint { color: var(--sec); font-size: 13px; text-align: center; padding: 0 8px; line-height: 1.35; }
+  .note { max-width: 560px; font-size: 13px; color: #444; text-align: center; }
+  :root[data-theme="dark"] .note { color: #bbb; }
+</style>
+</head>
+<body>
+  <div class="controls" id="states">
+    <button data-s="active">Активная регенерация</button>
+    <button data-s="passive" class="on">Пассивная</button>
+    <button data-s="inactive">Нет регенерации</button>
+    <button data-s="unknown">Нет данных</button>
+    <button id="theme">Тёмная тема</button>
+  </div>
+
+  <div class="phone"><div class="screen">
+    <div class="island"></div>
+    <div class="status"><span>14:32</span><span>􀙇 100%</span></div>
+    <div class="nav"><h1>DPF Monitor</h1><div class="gear">⚙︎</div></div>
+    <div class="content">
+
+      <div class="card tinted" id="hero">
+        <div class="hero-top">
+          <div class="badge" id="badge">🔥</div>
+          <div>
+            <div class="label">Регенерация DPF</div>
+            <div class="hero-title rounded" id="title">Пассивная</div>
+          </div>
+        </div>
+        <div class="expl" id="expl"></div>
+        <div class="age">🕒 Обновлено только что</div>
+      </div>
+
+      <div class="card soot">
+        <div style="flex:1;min-width:0">
+          <div class="label">◍ Сажа в фильтре</div>
+          <div><span class="big rounded" id="grams">18,62</span> <span class="unit" id="gunit">г</span></div>
+          <div class="chip" id="trend">↗ +0,72 г за 30 мин</div>
+        </div>
+        <svg id="spark" width="130" height="72" viewBox="0 0 130 72"></svg>
+      </div>
+
+      <div class="row">
+        <div class="card">
+          <div class="label">◔ Заполнение</div>
+          <div class="ring">
+            <svg width="104" height="104" viewBox="0 0 104 104" style="position:absolute;inset:0">
+              <defs>
+                <linearGradient id="g" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0" stop-color="var(--green)"/><stop offset=".55" stop-color="var(--yellow)"/><stop offset="1" stop-color="var(--orange)"/>
+                </linearGradient>
+              </defs>
+              <circle cx="52" cy="52" r="46" fill="none" stroke="var(--fill)" stroke-width="12"/>
+              <circle id="arc" cx="52" cy="52" r="46" fill="none" stroke="url(#g)" stroke-width="12" stroke-linecap="round"
+                      transform="rotate(-90 52 52)" stroke-dasharray="289" stroke-dashoffset="40"/>
+            </svg>
+            <div class="num rounded"><span id="pct">87</span><span class="pct" id="pctsign">%</span></div>
+          </div>
+          <div class="cap">до регенерации, по данным двигателя</div>
+        </div>
+        <div class="card avg" style="min-height:190px">
+          <div class="label">🛣 Между регенерациями</div>
+          <div style="margin-top:22px" class="small">в среднем</div>
+          <div><span class="big rounded" id="km">620</span> <span class="unit">км</span></div>
+          <div class="small" style="margin-top:8px">⚙︎ ≈ 13 ч 57 мин работы</div>
+        </div>
+      </div>
+
+      <div class="card conn"><span class="dot"></span><div><div>Связь с адаптером есть</div><div class="small">vLinker FD-IOS</div></div><div style="margin-left:auto" class="small">1 840 об/мин</div></div>
+      <div class="btn">Выключить мониторинг</div>
+      <div class="hint">Можно свернуть приложение и открыть навигатор. Не смахивайте DPF Monitor из списка запущенных — тогда iOS перестанет его будить.</div>
+    </div>
+  </div></div>
+
+  <div class="note">Макет в браузере повторяет экран SwiftUI по размерам, цветам и компонентам. На iPhone будут системные значки SF Symbols вместо эмодзи и анимации смены цифр.</div>
+
+<script>
+  const S = {
+    active:   { tint:'--orange', title:'АКТИВНАЯ', icon:'🔥', pulse:true,  expl:'Идёт прожиг. По возможности не глушите двигатель, пока он не закончится.', grams:'19,94', pct:100, trend:'↗ +0,08 г за 30 мин' },
+    passive:  { tint:'--yellow', title:'Пассивная', icon:'🌡', pulse:false, expl:'Сажа выгорает сама за счёт горячего выхлопа.', grams:'18,62', pct:87, trend:'↗ +0,72 г за 30 мин' },
+    inactive: { tint:'--green',  title:'Нет', icon:'✓', pulse:false, expl:'Прожиг не идёт, фильтр понемногу накапливает сажу.', grams:'9,18', pct:42, trend:'↗ +0,21 г за 30 мин' },
+    unknown:  { tint:'--gray',   title:'Неизвестно', icon:'?', pulse:false, expl:'Нет свежих данных от двигателя.', grams:'—', pct:null, trend:null },
+  };
+  function spark(kind) {
+    const svg = document.getElementById('spark');
+    if (kind === 'unknown') { svg.innerHTML = ''; return; }
+    const n = 60, pts = [];
+    for (let k = 0; k <= n; k++) pts.push(k * 0.012 + (k % 7 === 0 ? 0.01 : 0) + (kind === 'active' ? -Math.max(0, k - 50) * 0.02 : 0));
+    const lo = Math.min(...pts), hi = Math.max(...pts), pad = Math.max((hi - lo) * .2, .02);
+    const x = i => i / n * 130, y = v => 72 - (v - (lo - pad)) / ((hi + pad) - (lo - pad)) * 72;
+    const line = pts.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join(' ');
+    svg.innerHTML = `<defs><linearGradient id="a" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--accent)" stop-opacity=".35"/><stop offset="1" stop-color="var(--accent)" stop-opacity=".02"/></linearGradient></defs>
+      <path d="${line} L130,72 L0,72 Z" fill="url(#a)"/><path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>`;
+  }
+  function show(kind) {
+    const s = S[kind], hero = document.getElementById('hero');
+    hero.style.setProperty('--tint', `var(${s.tint})`);
+    document.getElementById('title').textContent = s.title;
+    const b = document.getElementById('badge'); b.textContent = s.icon; b.className = 'badge' + (s.pulse ? ' pulse' : '');
+    document.getElementById('expl').textContent = s.expl;
+    document.getElementById('grams').textContent = s.grams;
+    document.getElementById('gunit').style.display = s.grams === '—' ? 'none' : '';
+    const tr = document.getElementById('trend'); tr.style.display = s.trend ? '' : 'none'; tr.textContent = s.trend || '';
+    document.getElementById('pct').textContent = s.pct == null ? '—' : s.pct;
+    document.getElementById('pctsign').style.display = s.pct == null ? 'none' : '';
+    document.getElementById('arc').setAttribute('stroke-dashoffset', 289 * (1 - (s.pct || 0) / 100));
+    spark(kind);
+    document.querySelectorAll('#states [data-s]').forEach(x => x.classList.toggle('on', x.dataset.s === kind));
+  }
+  document.querySelectorAll('#states [data-s]').forEach(x => x.onclick = () => show(x.dataset.s));
+  document.getElementById('theme').onclick = e => {
+    const r = document.documentElement, dark = r.dataset.theme === 'dark';
+    r.dataset.theme = dark ? 'light' : 'dark'; e.target.textContent = dark ? 'Тёмная тема' : 'Светлая тема';
+  };
+  show('passive');
+</script>
+</body>
+</html>

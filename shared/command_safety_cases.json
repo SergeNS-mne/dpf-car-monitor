@@ -1,0 +1,22 @@
+{
+  "_comment": "Общие примеры для белого списка команд. Проверяются тестами Swift (ProbeCore/CommandSafety) и Python (mac-lab/adapter_probe.safe_command). Правило: только чтение. Добавляя команду в одну реализацию — добавьте пример сюда, иначе тесты другой упадут.",
+  "allowed": [
+    "010C", "01 0c", "010C1", "0100", "018B", "0105", "0902",
+    "22F190", "22061F", "22 061F", "221E69", "2212345678",
+    "ATI", "AT@1", "ATRV", "ATDP", "ATDPN",
+    "ate0", "ATS0", "ATL0", "ATH0", "ATH1",
+    "ATSH7E0", "ATSH7E1", "ATSH7DF", "ATSH18DA10F1", "ATSH123456",
+    "03", "07", "0A", "0a",
+    "1902AF", "1902AC", "190278", "22F113", "22F188", "22F197", "ATAR",
+    "ATFCSM0", "ATFCSM1", "ATCRA72E", "ATFCSH726", "ATFCSD300005", "ATFCSD30"
+  ],
+  "rejected": [
+    "", "0", "01", "22F1", "0123456",
+    "04", "14FFFFFF", "2E123401", "3101FF00", "2F123403", "1003", "2701", "3E00", "1101", "85",
+    "ATZ", "ATD", "ATD0", "ATSP0", "ATSP6", "ATM0", "ATPP0CSV00", "ATWS", "ATLP", "ATAT1", "ATAL", "ATST96", "ATMA",
+    "ATSH7E", "ATSH7E0Z", "ATSHXYZ",
+    "STI", "VTI", "STSLEEP", "HELLO",
+    "030", "0A00", "0B", "19", "1902", "1902AFFF", "1904AF", "1901FF", "1906FFFF", "190A",
+    "ATCRA", "ATCRA7E", "ATCRA12345", "ATFCSH", "ATFCSHXYZ", "ATFCSD", "ATFCSD3", "ATFCSD300000000000", "ATFCSM2"
+  ]
+}
