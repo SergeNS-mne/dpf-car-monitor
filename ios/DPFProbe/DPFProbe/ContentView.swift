@@ -272,20 +272,25 @@ private struct DPFDashboard: View {
     @ObservedObject var model: ProbeModel
 
     var body: some View {
+        // Машина заглушена или мониторинг выключен (решение владельца 28.11.2026): остаётся только то, что за стоянку
+        // не меняется — сажа, заполнение, пробег между регенерациями, последняя регенерация — на момент остановки.
+        let live = model.dpfLive
         VStack(spacing: 8) {
             RegenHeroCard(model: model)
             SootCard(model: model)
             // Заполнение и пробег — сразу под сажей: всё про накопление сажи вместе.
             HStack(alignment: .top, spacing: 10) {
-                FillRingCard(percent: model.triggerPercent)
-                AverageCard(km: model.avgDistanceKm, minutes: model.avgIntervalMin, sinceKm: model.kmSinceRegenShown,
-                            cycle: model.regen == .active)
+                FillRingCard(percent: live ? model.triggerPercent : model.lastTriggerPercent)
+                AverageCard(km: live ? model.avgDistanceKm : model.lastAvgDistanceKm,
+                            minutes: live ? model.avgIntervalMin : model.lastAvgIntervalMin,
+                            sinceKm: model.kmSinceRegenShown,
+                            cycle: live && model.regen == .active)
             }
             .fixedSize(horizontal: false, vertical: true)   // обе карточки одной высоты
-            ExhaustCard(tempC: model.exhaust?.maxCelsius, deltaKPa: model.dpfPressure?.deltaKPa,
-                        idleDeltaKPa: model.idleDeltaKPa, idleLevel: model.idleDeltaLevel,
+            ExhaustCard(tempC: live ? model.exhaust?.maxCelsius : nil, deltaKPa: live ? model.dpfPressure?.deltaKPa : nil,
+                        idleDeltaKPa: live ? model.idleDeltaKPa : nil, idleLevel: live ? model.idleDeltaLevel : nil,
                         sensorFault: model.dpSensorProblem, zero: model.dpZero,
-                        atIdle: DPFPressureNorms.isIdle(rpm: model.rpm, speedKmh: model.speedKmh))
+                        atIdle: live && DPFPressureNorms.isIdle(rpm: model.rpm, speedKmh: model.speedKmh))
             LastRegenCard(model: model)
             FluidTempsRow(oil: model.oilC, coolant: model.coolantC, atf: model.atfC,
                           atfUnverified: model.atfC == nil && model.atfHex != nil)
@@ -298,7 +303,9 @@ private struct RegenHeroCard: View {
     @ObservedObject var model: ProbeModel
 
     var body: some View {
-        let state = model.regen
+        // Машина заглушена или мониторинг выключен — состояние «сейчас» неизвестно, вместо него — почему.
+        let offline = !model.dpfLive
+        let state: RegenState = offline ? .unknown : model.regen
         // Компактно, в одну строку: состояние слева, таймер и свежесть данных справа.
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 12) {
@@ -314,7 +321,7 @@ private struct RegenHeroCard: View {
                     Text("Регенерация DPF")
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                    Text(model.regenTitle)
+                    Text(offline ? model.offlineTitle : model.regenTitle)
                         .font(.system(.title2, design: .rounded).bold())
                         .foregroundStyle(state.color)
                         .lineLimit(1)
@@ -333,15 +340,17 @@ private struct RegenHeroCard: View {
                                 .foregroundStyle(state.color)
                                 .monospacedDigit()
                         }
-                        Text(ageText(now: ctx.date))
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
+                        if !offline {
+                            Text(ageText(now: ctx.date))
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
                 }
             }
-            if state == .unknown {
+            if state == .unknown, !offline {
                 Text(state.explanation)
                     .font(.footnote)
                     .foregroundStyle(.secondary)
@@ -368,7 +377,16 @@ private struct SootCard: View {
     @State private var showByKm = false
     @State private var cardWidth: CGFloat = 360
 
-    private var grams: Double? { model.soot?.grams }
+    private var live: Bool { model.dpfLive }
+    /// Сажа на экране: сейчас — последнее чтение; машина заглушена или мониторинг выключен — на момент остановки.
+    private var grams: Double? { live ? model.soot?.grams : model.lastSootGrams }
+
+    /// «последний замер · 18:42» (сегодня) или «· 27.11, 18:42».
+    private func stopCaption(_ d: Date) -> String {
+        let t = Calendar.current.isDateInToday(d) ? d.formatted(date: .omitted, time: .shortened)
+                                                 : d.formatted(.dateTime.day().month(.twoDigits).hour().minute())
+        return String(localized: "последний замер · \(t)")
+    }
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
@@ -387,14 +405,18 @@ private struct SootCard: View {
                         Text("г").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
                     }
                 }
-                if let trend = model.sootTrend {
+                if !live {
+                    if let d = model.lastSootAt, grams != nil {
+                        Text(stopCaption(d)).font(.caption).foregroundStyle(.secondary)
+                    }
+                } else if let trend = model.sootTrend {
                     trendChip(trend)
                 } else if model.soot != nil, grams == nil {
                     Text("необычный ответ ЭБУ").font(.caption).foregroundStyle(.orange)
                 }
             }
             Spacer(minLength: 0)
-            if model.sootHistory.count >= 2 {
+            if live, model.sootHistory.count >= 2 {
                 // Нажатие — окошко «Сажа с регенерации» по пробегу (решение владельца 28.11).
                 Button { showByKm = true } label: {
                     SootSparkline(points: model.sootHistory)

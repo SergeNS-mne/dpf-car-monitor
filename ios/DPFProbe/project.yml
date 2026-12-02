@@ -12,7 +12,7 @@ settings:
     SWIFT_VERSION: "5.0"
     # Версия (App Store) и номер сборки: каждая загрузка в App Store Connect — номер сборки +1.
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "3"
+    CURRENT_PROJECT_VERSION: "9"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: 2L47FU9UZ9   # команда владельца: Apple Developer Program с 28.11.2026 (тот же ID, что был у Personal Team)
     TARGETED_DEVICE_FAMILY: "1"

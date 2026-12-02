@@ -8,7 +8,7 @@ let package = Package(
     platforms: [.iOS(.v18), .macOS(.v14)],
     products: [.library(name: "ProbeCore", targets: ["ProbeCore"])],
     targets: [
-        .target(name: "ProbeCore", resources: [.copy("Resources/README_FOR_AI.md")], swiftSettings: [.swiftLanguageMode(.v5)]),
+        .target(name: "ProbeCore", resources: [.copy("Resources/README_FOR_AI.md"), .copy("Resources/Profiles")], swiftSettings: [.swiftLanguageMode(.v5)]),
         .testTarget(name: "ProbeCoreTests", dependencies: ["ProbeCore"], swiftSettings: [.swiftLanguageMode(.v5)]),
     ]
 )

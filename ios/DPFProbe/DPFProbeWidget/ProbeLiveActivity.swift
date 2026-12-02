@@ -41,11 +41,18 @@ private extension ProbeActivityAttributes.ContentState {
     var locale: Locale { Locale(identifier: lang ?? Bundle.main.preferredLocalizations.first ?? "en") }
     var isDemo: Bool { demo ?? (linkText == "Демо") }
 
-    /// Числа без единиц: «12,3» и «38». Старая плашка (без чисел) — из текста.
+    /// Числа без единиц: «12,34» и «38» — сажа с двумя знаками, как на главном экране (решение владельца 29.11.2026).
+    /// Старая плашка (без чисел) — из текста.
     var sootNumber: String {
-        if let g = sootG { return Self.one(g) }
+        if let g = sootG { return Self.two(g) }
         return sootText.components(separatedBy: " ").first ?? "—"
     }
+    /// Свёрнутый Dynamic Island — места на одно число: один знак («12,3 г»), иначе «12,34 г» не помещается.
+    var sootNumberCompact: String {
+        if let g = sootG { return Self.one(g) }
+        return sootNumber
+    }
+    var sootValueCompact: Text { sootNumberCompact == "—" ? Text(verbatim: "—") : Text("\(sootNumberCompact) г") }
     var percentNumber: String {
         if let p = percent { return "\(Int(p.rounded()))" }
         return percentText.components(separatedBy: " ").first ?? "—"
@@ -84,7 +91,7 @@ private extension ProbeActivityAttributes.ContentState {
     /// Свёрнутый островок: при регенерации — температура, иначе сажа (или заполнение, если сажи нет).
     var compact: Text {
         if inRegen, let t = egtC { return Text(verbatim: "\(Int(t))°") }
-        return sootNumber != "—" ? sootValue : percentValue
+        return sootNumber != "—" ? sootValueCompact : percentValue
     }
     var compactColor: Color { inRegen && egtC != nil ? egtColor : .white }
 
@@ -94,6 +101,7 @@ private extension ProbeActivityAttributes.ContentState {
     }
 
     static func one(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
+    static func two(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(2))) }
     static func km(_ v: Double) -> String { "\(Int(v.rounded()))" }
 }
 
@@ -180,7 +188,7 @@ struct ProbeLiveActivity: Widget {
                     Image(systemName: stale ? "exclamationmark.triangle.fill" : s.symbol)
                         .foregroundStyle(tint)
                     if s.inRegen, s.sootNumber != "—" {
-                        s.sootValue
+                        s.sootValueCompact
                             .font(.caption.bold())
                             .monospacedDigit()
                             .lineLimit(1)

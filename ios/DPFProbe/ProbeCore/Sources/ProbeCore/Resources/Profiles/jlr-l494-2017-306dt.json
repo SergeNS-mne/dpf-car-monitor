@@ -1,0 +1,791 @@
+{
+  "schema": 1,
+  "id": "jlr-l494-2017-306dt",
+  "name": {
+    "ru": "Range Rover Sport L494 2017–2020, дизель 306DT (3.0 V6)",
+    "en": "Range Rover Sport L494 2017–2020, 306DT diesel (3.0 V6)"
+  },
+  "vehicles": [
+    {
+      "model": "L494",
+      "from": 2017,
+      "to": 2020
+    }
+  ],
+  "engines": [
+    "306DT"
+  ],
+  "groups": [
+    {
+      "id": "oil",
+      "hdr": "7E0",
+      "commands": [
+        {
+          "cmd": "2203E6",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "oilLevelMM",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "2203F2",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "oilVolumeL",
+              "fmt": {
+                "len": 8,
+                "div": 10
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "220396",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "serviceKm",
+              "fmt": {
+                "len": 16
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "22DD01",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "exactBytes": 3,
+          "signals": [
+            {
+              "id": "odometerKm",
+              "fmt": {
+                "len": 24
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "22051D",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "headC",
+              "fmt": {
+                "len": 8,
+                "add": -40
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "220522",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "fuelC",
+              "fmt": {
+                "len": 8,
+                "add": -40
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "22F442",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "ecuVolts",
+              "fmt": {
+                "len": 16,
+                "div": 1000
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "turbo",
+      "hdr": "7E0",
+      "commands": [
+        {
+          "cmd": "2203E0",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "vaneDesired",
+              "fmt": {
+                "len": 16,
+                "div": 655.35,
+                "round": 1
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "220347",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "vaneActual",
+              "fmt": {
+                "len": 16,
+                "sign": true,
+                "div": 327.675,
+                "round": 1
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "0170",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "boostDesiredKPa",
+              "fmt": {
+                "bix": 8,
+                "len": 16,
+                "div": 32
+              }
+            },
+            {
+              "id": "boostActualKPa",
+              "fmt": {
+                "bix": 24,
+                "len": 16,
+                "div": 32
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "0166",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "mafGs",
+              "fmt": {
+                "bix": 8,
+                "len": 16,
+                "div": 32
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "22051C",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "chargeAirC",
+              "fmt": {
+                "len": 8,
+                "add": -40
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "egr",
+      "hdr": "7E0",
+      "commands": [
+        {
+          "cmd": "2203FB",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "egrDesired",
+              "fmt": {
+                "len": 8,
+                "mul": 100,
+                "div": 255,
+                "round": 1
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "22052E",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "egrActual",
+              "fmt": {
+                "len": 8,
+                "mul": 100,
+                "div": 255,
+                "round": 1
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "2203C5",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "bypassCommand",
+              "fmt": {
+                "len": 8,
+                "mul": 100,
+                "div": 255,
+                "round": 1
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "016B",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "decoder": "j1979.egrTempA",
+          "signals": [
+            {
+              "id": "egrGasC",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "fuel",
+      "hdr": "7E0",
+      "commands": [
+        {
+          "cmd": "22061B",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "injectorTrimsMg",
+              "fmt": {
+                "len": 16,
+                "sign": true,
+                "div": 100,
+                "count": 6,
+                "stride": 16
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "2203DC",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "railDesiredMPa",
+              "fmt": {
+                "len": 16,
+                "div": 100
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "0123",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "railActualMPa",
+              "fmt": {
+                "len": 16,
+                "div": 100
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gearbox",
+      "hdr": "7E1",
+      "commands": [
+        {
+          "cmd": "221E65",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "overheatsATF",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "221E66",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "overheatsOil",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "221E71",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "overheatsCoolant",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "suspension",
+      "hdr": "710",
+      "commands": [
+        {
+          "cmd": "223B3C",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "rideMode",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "223B71",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "heightFront",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "223B72",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "signals": [
+            {
+              "id": "heightRear",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "223B03",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "springsRaw",
+              "index": 1,
+              "fmt": {
+                "len": 16
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "223B04",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "springsRaw",
+              "index": 0,
+              "fmt": {
+                "len": 16
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "223B05",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "springsRaw",
+              "index": 3,
+              "fmt": {
+                "len": 16
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "223B06",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — проба 21.11.2026, поездки 21–28.11.2026",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "springsRaw",
+              "index": 2,
+              "fmt": {
+                "len": 16
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "tyres",
+      "hdr": "751",
+      "commands": [
+        {
+          "cmd": "222076",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "tyresBar",
+              "index": 0,
+              "fmt": {
+                "len": 16,
+                "mul": 0.01373,
+                "round": 2
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "222077",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "tyresBar",
+              "index": 1,
+              "fmt": {
+                "len": 16,
+                "mul": 0.01373,
+                "round": 2
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "222078",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "tyresBar",
+              "index": 3,
+              "fmt": {
+                "len": 16,
+                "mul": 0.01373,
+                "round": 2
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "222079",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "tyresBar",
+              "index": 2,
+              "fmt": {
+                "len": 16,
+                "mul": 0.01373,
+                "round": 2
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "dpf": [
+    {
+      "id": "engine",
+      "hdr": "7E0",
+      "commands": [
+        {
+          "cmd": "018B",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "decoder": "j1979.regenState",
+          "exactBytes": 7,
+          "source": "SAE J1979 PID 8B; байт B: 00 — нет, 01 — пассивная, 03 — активная (журнал 18.11.2026)",
+          "signals": [
+            {
+              "id": "triggerPercent",
+              "fmt": {
+                "bix": 16,
+                "len": 8,
+                "mul": 100,
+                "div": 255,
+                "valid": {
+                  "byte": 0,
+                  "mask": 16
+                }
+              }
+            },
+            {
+              "id": "avgIntervalMin",
+              "fmt": {
+                "bix": 24,
+                "len": 16,
+                "valid": {
+                  "byte": 0,
+                  "mask": 32
+                }
+              }
+            },
+            {
+              "id": "avgDistanceKm",
+              "fmt": {
+                "bix": 40,
+                "len": 16,
+                "valid": {
+                  "byte": 0,
+                  "mask": 64
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "22061F",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "exactBytes": 2,
+          "source": "JLR L494 Exhaust System, datalogger 0x061F; сверка с Car Scanner 17.11.2026",
+          "signals": [
+            {
+              "id": "sootG",
+              "fmt": {
+                "len": 16,
+                "div": 655.36
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "0178",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "exactBytes": 9,
+          "source": "SAE J1979 PID 78: температуры выхлопа, банк 1",
+          "signals": [
+            {
+              "id": "egt1",
+              "fmt": {
+                "bix": 8,
+                "len": 16,
+                "div": 10,
+                "add": -40,
+                "valid": {
+                  "byte": 0,
+                  "mask": 1
+                }
+              }
+            },
+            {
+              "id": "egt2",
+              "fmt": {
+                "bix": 24,
+                "len": 16,
+                "div": 10,
+                "add": -40,
+                "valid": {
+                  "byte": 0,
+                  "mask": 2
+                }
+              }
+            },
+            {
+              "id": "egt3",
+              "fmt": {
+                "bix": 40,
+                "len": 16,
+                "div": 10,
+                "add": -40,
+                "valid": {
+                  "byte": 0,
+                  "mask": 4
+                }
+              }
+            },
+            {
+              "id": "egt4",
+              "fmt": {
+                "bix": 56,
+                "len": 16,
+                "div": 10,
+                "add": -40,
+                "valid": {
+                  "byte": 0,
+                  "mask": 8
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "017A",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "exactBytes": 7,
+          "source": "SAE J1979 PID 7A: давление на DPF, банк 1",
+          "signals": [
+            {
+              "id": "dpDeltaKPa",
+              "fmt": {
+                "bix": 8,
+                "len": 16,
+                "sign": true,
+                "div": 100,
+                "valid": {
+                  "byte": 0,
+                  "mask": 1
+                }
+              }
+            },
+            {
+              "id": "dpInletKPa",
+              "fmt": {
+                "bix": 24,
+                "len": 16,
+                "div": 100,
+                "valid": {
+                  "byte": 0,
+                  "mask": 2
+                }
+              }
+            },
+            {
+              "id": "dpOutletKPa",
+              "fmt": {
+                "bix": 40,
+                "len": 16,
+                "div": 100,
+                "valid": {
+                  "byte": 0,
+                  "mask": 4
+                }
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "010C",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "source": "SAE J1979 PID 0C",
+          "signals": [
+            {
+              "id": "rpm",
+              "fmt": {
+                "len": 16,
+                "div": 4
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "010D",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "source": "SAE J1979 PID 0D",
+          "signals": [
+            {
+              "id": "speedKmh",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "0105",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "source": "SAE J1979 PID 05; 0 — ещё не готово (24.11.2026)",
+          "signals": [
+            {
+              "id": "coolantC",
+              "fmt": {
+                "len": 8,
+                "add": -40,
+                "nullRaw": [
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "015C",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "source": "SAE J1979 PID 5C; 0 — ещё не готово (24.11.2026)",
+          "signals": [
+            {
+              "id": "oilC",
+              "fmt": {
+                "len": 8,
+                "add": -40,
+                "nullRaw": [
+                  0
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "220434",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "exactBytes": 4,
+          "everySeconds": 30,
+          "source": "Car Scanner «Distance since DPF regen», сверка с одометром 21–29.11.2026",
+          "signals": [
+            {
+              "id": "kmSinceRegen",
+              "fmt": {
+                "len": 32,
+                "div": 655.35,
+                "nullAbove": 100000
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "gearbox",
+      "hdr": "7E1",
+      "commands": [
+        {
+          "cmd": "221E69",
+          "verified": "L494 MY2017 TDV6 (306DT, одна турбина) — поездки 18–29.11.2026",
+          "exactBytes": 1,
+          "source": "Car Scanner, сверка владельцем 19.11.2026",
+          "signals": [
+            {
+              "id": "atfC",
+              "fmt": {
+                "len": 8,
+                "add": -40
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

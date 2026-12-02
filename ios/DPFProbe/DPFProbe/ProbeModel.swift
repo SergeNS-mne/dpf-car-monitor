@@ -245,6 +245,17 @@ final class ProbeModel: ObservableObject {
         }
     }
     private var healthQueue: [HealthGroup] = []
+    /// Профиль машины. С 29.11.2026 (решение владельца, после проверки на Маке, эмуляторе и двух поездках без
+    /// единого расхождения) «Состояние» читается и считается по профилю; встроенные `HealthGroup`/`HealthDecoder`
+    /// считают те же ответы «в тени» как страховка, расхождения — в журнал (`profile_mismatch`).
+    /// nil — файл профиля не прочитался: работаем по встроенному списку, как до профилей.
+    private let vehicleProfile: VehicleProfile? = VehicleProfiles.load(VehicleProfiles.l494_2017_306DT)
+    /// Группы «Состояния»: из профиля, иначе встроенные.
+    private var activeHealthGroups: [HealthGroup] { vehicleProfile?.healthGroups ?? HealthGroup.all }
+    /// Сколько расхождений уже записано за запуск (не засорять журнал, если профиль ошибается систематически).
+    private var profileMismatchLogged = 0
+    /// То же для главного экрана — свой счётчик, чтобы расхождения DPF не скрыли расхождения «Состояния».
+    private var dpfMismatchLogged = 0
     private var healthPassStartedAt: Date?
     /// Блоки, которые в этой сессии не ответили (нет TPMS, нет пневмоподвески) — больше не спрашиваем.
     private var healthAbsent: Set<String> = []
@@ -313,6 +324,48 @@ final class ProbeModel: ObservableObject {
     private var awaitingIdleAfter: Date?
     @Published private(set) var soot: SootReading?
     @Published private(set) var dpfUpdatedAt: Date?
+
+    /// Последние показатели DPF на момент остановки (решение владельца 28.11.2026): после выключения мониторинга или
+    /// когда машина заглушена экран показывает только то, что за стоянку не меняется — сажу, заполнение, пробег
+    /// между регенерациями; «сейчас»-показатели (состояние регенерации, выхлоп, перепад, температуры) убираются.
+    /// Хранится между запусками; эмулятор и демо сюда не пишут — их учебные цифры после выключения исчезают.
+    struct StoppedDPF: Codable, Equatable {
+        var sootHex: String
+        var grams: Double?
+        var at: Date
+        var triggerPercent: Double?
+        var avgDistanceKm: Int?
+        var avgIntervalMin: Int?
+    }
+    @Published private(set) var lastStopDPF: StoppedDPF? = ProbeModel.loadJSON(StoppedDPF.self, "lastStopDPF")
+    /// Показатели «сейчас» действительны: идёт демо или адаптер на связи и машина не заглушена.
+    /// Ждём адаптер, обрыв связи, машина заглушена, мониторинг выключен — показываем последние значения.
+    var dpfLive: Bool { demo || (running && !parked && linkState == .ready) }
+
+    /// Почему показатели не «сейчас» — заголовок вместо состояния регенерации.
+    var offlineTitle: String {
+        if !running { return String(localized: "Мониторинг выключен") }
+        if parked { return String(localized: "Двигатель заглушен") }
+        return String(localized: "Нет связи с машиной")
+    }
+
+    /// Последние значения, когда связи нет: сначала прочитанные в этой сессии, иначе сохранённые при прошлой остановке.
+    var lastSootGrams: Double? { soot?.grams ?? (soot == nil ? lastStopDPF?.grams : nil) }
+    var lastSootAt: Date? { soot != nil ? dpfUpdatedAt : lastStopDPF?.at }
+    var lastTriggerPercent: Double? { triggerPercent ?? lastStopDPF?.triggerPercent }
+    var lastAvgDistanceKm: Int? { avgDistanceKm ?? lastStopDPF?.avgDistanceKm }
+    var lastAvgIntervalMin: Int? { avgIntervalMin ?? lastStopDPF?.avgIntervalMin }
+    private var onEmulator: Bool { RegenHistoryPolicy.isEmulator(adapterName: savedAdapterName) }
+
+    /// Запомнить последние показатели машины перед остановкой (не для демо и эмулятора).
+    private func rememberStopDPF() {
+        guard !demo, !onEmulator, let s = soot, let at = dpfUpdatedAt else { return }
+        let v = StoppedDPF(sootHex: s.hex, grams: s.grams, at: at, triggerPercent: triggerPercent,
+                           avgDistanceKm: avgDistanceKm, avgIntervalMin: avgIntervalMin)
+        guard v != lastStopDPF else { return }
+        lastStopDPF = v
+        saveJSON(v, "lastStopDPF")
+    }
     @Published private(set) var rpm: Double?
     /// Температуры: ОЖ (0105), масло двигателя (015C), масло АКПП (22 1E69 к коробке).
     @Published private(set) var coolantC: Double?
@@ -894,6 +947,14 @@ final class ProbeModel: ObservableObject {
             "mode": Self.pollModeName,
             "was_running": defaults.bool(forKey: "wasRunning"),
         ])
+        if let p = vehicleProfile {
+            log.write("profile_loaded", ["id": p.id, "groups": p.groups.count,
+                                         "commands": p.groups.reduce(0) { $0 + $1.commands.count },
+                                         "same_as_builtin": p.healthGroups == HealthGroup.all,
+                                         "dpf_same_as_builtin": p.dpfPollText == Self.defaultCommands])
+        } else {
+            log.write("profile_load_failed", ["id": VehicleProfiles.l494_2017_306DT])
+        }
         link.activate()
         // Если до выгрузки проверка шла — продолжаем сами, в том числе после перезапуска системой в фоне.
         if defaults.bool(forKey: "wasRunning") {
@@ -1040,6 +1101,13 @@ final class ProbeModel: ObservableObject {
     }
 
     func stop() {
+        rememberStopDPF()
+        if onEmulator, !demo {
+            // Проверка на эмуляторе закончена: учебные цифры убрать, на «Состоянии» — снова настоящие замеры машины.
+            clearDisplayedData()
+            health = Self.loadJSON(HealthSnapshot.self, "healthSnapshot") ?? HealthSnapshot()
+            healthUpdatedAt = UserDefaults.standard.object(forKey: "healthUpdatedAt") as? Date
+        }
         clearLiveTemps()
         defaults.set(false, forKey: "wasRunning")
         running = false
@@ -1424,11 +1492,11 @@ final class ProbeModel: ObservableObject {
         // Уровень масла прочитан слишком рано после пуска — повторить «Масло» вне очереди.
         if let t = oilRecheckAt, now >= t {
             oilRecheckAt = nil
-            if (rpm ?? 0) >= EngineStopDetector.stoppedBelowRPM, let g = HealthGroup.all.first(where: { $0.id == "oil" }) { return g }
+            if (rpm ?? 0) >= EngineStopDetector.stoppedBelowRPM, let g = activeHealthGroups.first(where: { $0.id == "oil" }) { return g }
         }
         // Подвеска при пуске: сразу при подключении (даже при заглушённом двигателе), затем первые 3 мин после
         // пуска — раз в 10 с, чтобы видеть, как кузов выходит на высоту.
-        if !healthAbsent.contains("suspension"), let sg = HealthGroup.all.first(where: { $0.id == "suspension" }) {
+        if !healthAbsent.contains("suspension"), let sg = activeHealthGroups.first(where: { $0.id == "suspension" }) {
             if suspensionStartPending {
                 suspensionStartPending = false
                 suspensionReadIsStart = true
@@ -1444,7 +1512,7 @@ final class ProbeModel: ObservableObject {
         let interval: TimeInterval = !stateTabEnabled ? 300 : (stateTabVisible ? 10 : 60)
         if healthQueue.isEmpty, (rpm ?? 0) >= EngineStopDetector.stoppedBelowRPM,
            healthPassStartedAt.map({ now.timeIntervalSince($0) >= interval }) ?? true {
-            healthQueue = HealthGroup.all.filter { !healthAbsent.contains($0.id) }
+            healthQueue = activeHealthGroups.filter { !healthAbsent.contains($0.id) }
             healthPassStartedAt = now
         }
         return healthQueue.isEmpty ? nil : healthQueue.removeFirst()
@@ -1453,6 +1521,7 @@ final class ProbeModel: ObservableObject {
     /// Одна группа «Состояния» (только чтение). Сырые ответы — в журнал (`health_group`) для сверки формул.
     private func readHealthGroup(_ g: HealthGroup) async {
         var s = health
+        var shadow = health
         var raw: [String: Any] = ["group": g.id, "ecu": g.header]
         var answered = 0
         for (i, cmd) in g.commands.enumerated() {
@@ -1461,7 +1530,14 @@ final class ProbeModel: ObservableObject {
             if let rep = r.reply, let d = OBD.positiveData(lines: rep.lines, request: HealthDecoder.request(cmd)) {
                 answered += 1
                 raw[cmd] = d.map { String(format: "%02X", $0) }.joined()
-                HealthDecoder.apply(cmd, data: d, to: &s)
+                // Показ — по профилю (если он есть и знает команду), встроенная формула — в тени для сверки.
+                if let pc = vehicleProfile?.command(cmd) {
+                    ProfileDecoder.apply(pc, data: d, to: &s)
+                    HealthDecoder.apply(cmd, data: d, to: &shadow)
+                } else {
+                    HealthDecoder.apply(cmd, data: d, to: &s)
+                    HealthDecoder.apply(cmd, data: d, to: &shadow)
+                }
             } else {
                 raw[cmd] = r.failure ?? (r.raw.uppercased().contains("NO DATA") ? "no_data" : "neg")
                 // Отдельного блока (шины, подвеска) нет: первый запрос без ответа — больше не спрашиваем.
@@ -1479,6 +1555,14 @@ final class ProbeModel: ObservableObject {
             }
         }
         log.write("health_group", raw)
+        // Встроенная формула в тени: те же ответы — должно совпасть с профилем до знака.
+        if vehicleProfile != nil, profileMismatchLogged < 20 {
+            let diff = shadow.differences(from: s)
+            if !diff.isEmpty {
+                profileMismatchLogged += 1
+                log.write("profile_mismatch", ["group": g.id, "fields": diff.joined(separator: ",")])
+            }
+        }
         guard answered > 0 else { return }
         // Статус «задано → факт» считается в момент чтения: только два расхождения подряд (порог в HealthRules).
         func zip2(_ a: Double?, _ b: Double?) -> (Double, Double)? { a.flatMap { x in b.map { (x, $0) } } }
@@ -1486,7 +1570,7 @@ final class ProbeModel: ObservableObject {
             vaneStatus = HealthRules.tracking(desired: s.vaneDesired, actual: s.vaneActual, previousDeviation: vanePrevDev)
             vanePrevDev = zip2(s.vaneDesired, s.vaneActual).map { abs($0 - $1) }
         }
-        if g.id == "egr", let c = s.bypassCommand, let t = s.egrGasC, (coolantC ?? 0) >= BypassSample.warmCoolantC {
+        if g.id == "egr", !onEmulator, let c = s.bypassCommand, let t = s.egrGasC, (coolantC ?? 0) >= BypassSample.warmCoolantC {
             bypassSamples.append(BypassSample(date: Date(), open: c >= 50, gasC: t))
             if bypassSamples.count > 60 { bypassSamples.removeFirst(bypassSamples.count - 60) }
             saveJSON(bypassSamples, "bypassSamples")
@@ -1497,6 +1581,8 @@ final class ProbeModel: ObservableObject {
         }
         health = s
         healthUpdatedAt = Date()
+        // Эмулятор Мака отвечает учебными или повторёнными ответами — на экран да, в сохранённые замеры и историю нет.
+        guard !onEmulator else { return }
         saveJSON(s, "healthSnapshot")
         UserDefaults.standard.set(healthUpdatedAt, forKey: "healthUpdatedAt")
         noteHealthHistory(group: g.id)
@@ -1590,9 +1676,13 @@ final class ProbeModel: ObservableObject {
         guard r.ok, let reply = r.reply,
               let data = OBD.positiveData(lines: reply.lines, request: [0x22, 0x04, 0x34]),
               let km = DistanceSinceRegen.km(data) else {
+            if let reply = r.reply, let data = OBD.positiveData(lines: reply.lines, request: [0x22, 0x04, 0x34]) {
+                shadowCheckDPF(DistanceSinceRegen.command, data: data)
+            }
             log.write("km_since_regen", ["status": r.failure ?? "unparsed", "raw": r.raw.replacingOccurrences(of: "\r", with: " | ")])
             return nil
         }
+        shadowCheckDPF(DistanceSinceRegen.command, data: data)
         log.write("km_since_regen", ["km": (km * 100).rounded() / 100])
         guard !demo, !RegenHistoryPolicy.isEmulator(adapterName: savedAdapterName) else { return km }
         // Во время активной ЭБУ сбрасывает счётчик постепенно: значение только в журнал, хранимое остаётся
@@ -2436,6 +2526,7 @@ final class ProbeModel: ObservableObject {
         guard running, !parked else { return }
         parkTask?.cancel()
         parkTask = nil
+        rememberStopDPF()
         parked = true
         engineRunningSince = nil
         oilRecheckAt = nil
@@ -2815,6 +2906,7 @@ final class ProbeModel: ObservableObject {
             success = true
             let hex = data.map { String(format: "%02X", $0) }.joined()
             if !isIdentifier { fields["data_hex"] = hex }
+            shadowCheckDPF(r.command, data: data)
             switch req {
             case [0x01, 0x78]:
                 if let e = ExhaustTemps(data: data) {
@@ -2941,6 +3033,16 @@ final class ProbeModel: ObservableObject {
     }
 
     // MARK: DPF
+
+    /// Главный экран по профилю «в тени» (шаг 2, 02.12.2026): тот же ответ встроенным разбором и формулой профиля —
+    /// должно совпасть до знака. На экран по-прежнему идёт встроенный разбор; расхождение — `profile_mismatch`.
+    private func shadowCheckDPF(_ cmd: String, data: [UInt8]) {
+        guard let pc = vehicleProfile?.dpfCommand(cmd.uppercased()), dpfMismatchLogged < 20 else { return }
+        let diff = ProfileDecoder.decodeDPF(pc, data: data).differences(from: BuiltinDPFDecoder.decode(pc.cmd, data: data))
+        guard !diff.isEmpty else { return }
+        dpfMismatchLogged += 1
+        log.write("profile_mismatch", ["group": "dpf", "cmd": pc.cmd, "fields": diff.joined(separator: ",")])
+    }
 
     private func handleRegenReport(_ data: [UInt8], fields: inout [String: Any]) {
         guard let report = RegenReport(data: data) else {
@@ -3234,19 +3336,20 @@ final class ProbeModel: ObservableObject {
         let ok = (linkState == .ready && running) || demo
         let sootShort: String = {
             guard let soot else { return "" }
-            if let g = soot.grams { return String(localized: "\(g.formatted(.number.precision(.fractionLength(1)))) г") }
+            if let g = soot.grams { return String(localized: "\(g.formatted(.number.precision(.fractionLength(2)))) г") }
             return ""
         }()
         let inRegen = regen == .passive || regen == .active
         let regenStart = inRegen ? ((regen == .active ? currentRegen?.start : nil) ?? regenPhaseStartedAt) : nil
         let trendText: String? = {
-            let f: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(1))) }
+            // Как на главном экране (решение владельца 29.11.2026): два знака и стрелка от 0,01 г.
+            let f: (Double) -> String = { $0.formatted(.number.precision(.fractionLength(2))) }
             if regen == .active, let a = currentRegen?.sootStart, let b = soot?.grams {
                 let burned = a - b
-                return burned >= 0.05 ? String(localized: "↘ −\(f(burned)) с начала") : nil
+                return burned >= 0.005 ? String(localized: "↘ −\(f(burned)) с начала") : nil
             }
             guard let t = sootTrend else { return nil }
-            let arrow = t.grams > 0.05 ? "↗ +" : (t.grams < -0.05 ? "↘ −" : "→ ")
+            let arrow = t.grams > 0.005 ? "↗ +" : (t.grams < -0.005 ? "↘ −" : "→ ")
             return String(localized: "\(arrow)\(f(abs(t.grams))) за \(Int(t.minutes.rounded())) мин")
         }()
         // Плашка: перепад с поправкой на нуль датчика, как на главном экране.

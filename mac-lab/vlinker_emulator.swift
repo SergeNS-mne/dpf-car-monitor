@@ -9,6 +9,10 @@
 //     swift mac-lab/vlinker_emulator.swift
 // Проверка формата ответов без Bluetooth:
 //     swift mac-lab/vlinker_emulator.swift --selftest
+// Вкладка «Состояние» настоящими ответами машины (проверка профиля без поездки, 28.11.2026):
+//     swift mac-lab/vlinker_emulator.swift --health-replay <пары.json>
+//   <пары.json> — список [команда, hex] из журналов (`ios/DPFProbe/scripts/profile_replay_pairs.py`); эмулятор
+//   отвечает на команды «Состояния» этими ответами по кругу. Файл с данными машины — не в git.
 //
 // Управление — словами в Терминале (Enter) или строкой в файле $TMPDIR/vlinker-emu.cmd:
 //     none | passive | active   — состояние регенерации (байт B ответа 018B: 00 / 01 / 03)
@@ -352,6 +356,8 @@ final class Emulator: NSObject, CBPeripheralManagerDelegate {
             if let d = diagnosticReply(cmd) {
                 body = d
                 log("→ \(header) \(cmd)  ← \(cmd == "0902" ? "VIN (вымышленный)" : body.replacingOccurrences(of: "\r", with: " | "))")
+            } else if let r = HealthReplay.reply(cmd, header: header) {
+                body = r
             } else {
                 body = ELMReplies.reply(to: cmd, header: header, regen: regen, sootG: sootG, atfC: atfC,
                                           engineRunning: engineRunning)
@@ -463,10 +469,54 @@ final class Emulator: NSObject, CBPeripheralManagerDelegate {
 
 func fmt(_ g: Double) -> String { String(format: "%.2f", g) }
 
+// MARK: - Ответы «Состояния» из журналов
+
+/// Настоящие ответы машины на команды «Состояния», по кругу (`--health-replay`).
+enum HealthReplay {
+    nonisolated(unsafe) static var responses: [String: [[UInt8]]] = [:]
+    nonisolated(unsafe) static var cursor: [String: Int] = [:]
+
+    static func load(_ path: String) -> Int {
+        guard let data = FileManager.default.contents(atPath: path),
+              let pairs = try? JSONSerialization.jsonObject(with: data) as? [[String]] else { return 0 }
+        for p in pairs where p.count == 2 {
+            let hex = Array(p[1])
+            let bytes = stride(from: 0, to: hex.count - 1, by: 2).compactMap { UInt8(String(hex[$0...$0 + 1]), radix: 16) }
+            responses[p[0], default: []].append(bytes)
+        }
+        return responses.values.reduce(0) { $0 + $1.count }
+    }
+
+    /// Блок, которому адресована команда (как в профиле L494): коробка 7E1, подвеска 710, шины 751, остальное — двигатель.
+    static func header(for cmd: String) -> String {
+        if cmd.hasPrefix("221E") { return "7E1" }
+        if cmd.hasPrefix("223B") { return "710" }
+        if cmd.hasPrefix("2220") { return "751" }
+        return "7E0"
+    }
+
+    /// Ответ ELM327 на команду «Состояния» или nil — такой команды в журналах нет (или не тот блок).
+    static func reply(_ cmd: String, header: String) -> String? {
+        guard let list = responses[cmd], !list.isEmpty, header == Self.header(for: cmd) else { return nil }
+        let i = cursor[cmd, default: 0] % list.count
+        cursor[cmd] = i + 1
+        let b = Array(cmd.utf8)
+        func hexByte(_ k: Int) -> UInt8 { UInt8(String(decoding: b[k..<k + 2], as: UTF8.self), radix: 16) ?? 0 }
+        let prefix: [UInt8] = cmd.hasPrefix("22") ? [0x62, hexByte(2), hexByte(4)] : [0x41, hexByte(2)]
+        return ELMReplies.obd(prefix + list[i])
+    }
+}
+
 // MARK: - Запуск
 
 if CommandLine.arguments.contains("--selftest") {
     exit(selftest())
+}
+
+if let i = CommandLine.arguments.firstIndex(of: "--health-replay"), i + 1 < CommandLine.arguments.count {
+    let n = HealthReplay.load(CommandLine.arguments[i + 1])
+    print(n > 0 ? "«Состояние»: \(n) настоящих ответов из журналов, команд: \(HealthReplay.responses.count)"
+                : "«Состояние»: файл ответов не прочитан — блоки «Состояния» будут отвечать NO DATA")
 }
 
 try? FileManager.default.removeItem(at: controlURL)
