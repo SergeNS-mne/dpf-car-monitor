@@ -15,6 +15,23 @@ enum AlertMode: String, CaseIterable, Identifiable {
     }
 }
 
+/// Каким каналом Bluetooth идёт голос и сигнал (решение владельца 05.12.2026).
+/// Магнитола играет «музыкальный» канал, только когда в ней выбран звук с телефона; при радио его не слышно.
+/// Громкую связь (как звонок) магнитола пускает поверх любого источника, но звук глуше и начинается позже.
+enum AlertChannel: String, CaseIterable, Identifiable {
+    /// Как музыка и навигатор (A2DP): на громкости мультимедиа.
+    case media
+    /// Как звонок (HFP): машина приглушает радио на время фразы. Если устройства громкой связи нет — как мультимедиа.
+    case handsFree
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .media: return String(localized: "Мультимедиа")
+        case .handsFree: return String(localized: "Громкая связь")
+        }
+    }
+}
+
 /// Звук для режима «Звуковой сигнал». Файлы — DPFProbe/Sounds (генерируются design/make_sounds.py).
 enum AlertTone: String, CaseIterable, Identifiable {
     case triple, chime, alarm
@@ -35,7 +52,62 @@ final class Speaker: NSObject {
     private let synth = AVSpeechSynthesizer()
     var mode: AlertMode = .voice { didSet { if mode == .off { cancelPendingChecks() } } }
     var tone: AlertTone = .triple
+    var channel: AlertChannel = .media
     var onEvent: ((String, [String: Any]) -> Void)?
+
+    /// Пауза перед звуком по громкой связи: магнитоле нужно 1–2 с, чтобы открыть канал «звонка» и приглушить радио,
+    /// иначе начало фразы теряется.
+    static let handsFreeLead: TimeInterval = 1.5
+
+    /// Включить звук для оповещения выбранным каналом. Громкая связь — только если к телефону подключено устройство
+    /// громкой связи (машина); иначе — как мультимедиа. Возвращает канал, которым звук пойдёт на самом деле.
+    private func activateAlertSession(voice: Bool) throws -> AlertChannel {
+        let s = AVAudioSession.sharedInstance()
+        if channel == .handsFree {
+            // Не вышло (нет устройства громкой связи или iOS отказала в фоне) — звук как мультимедиа, а не тишина.
+            do {
+                try s.setCategory(.playAndRecord, mode: .default, options: [.allowBluetoothHFP, .duckOthers])
+                try s.setActive(true)
+                if let hfp = s.availableInputs?.first(where: { $0.portType == .bluetoothHFP }) {
+                    try s.setPreferredInput(hfp)
+                    return .handsFree
+                }
+                onEvent?("hands_free_unavailable", ["reason": "no_hfp_device"])
+            } catch {
+                onEvent?("hands_free_unavailable", ["reason": "error", "error": "\(error)"])
+            }
+            try? s.setPreferredInput(nil)
+        }
+        try s.setCategory(.playback, mode: voice ? .voicePrompt : .default,
+                          options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
+        try s.setActive(true)
+        return .media
+    }
+
+    /// Куда сейчас идёт звук (для журнала): типы выходов, например `BluetoothA2DPOutput`, `BluetoothHFP`, `Speaker`.
+    private var routeOutputs: String {
+        AVAudioSession.sharedInstance().currentRoute.outputs.map(\.portType.rawValue).joined(separator: ",")
+    }
+
+    /// Запрещён ли микрофон. Громкая связь в iOS — канал «звонка» с микрофоном; приложение ничего не записывает,
+    /// но без разрешения iOS может не открыть этот канал.
+    var microphoneDenied: Bool { AVAudioApplication.shared.recordPermission == .denied }
+
+    /// Спросить разрешение на микрофон, если ещё не спрашивали (вызывать при открытом приложении — из настроек).
+    func requestMicrophoneIfNeeded(completion: @escaping @MainActor (Bool) -> Void) {
+        let p = AVAudioApplication.shared.recordPermission
+        guard p == .undetermined else {
+            onEvent?("microphone_status", ["granted": p == .granted])
+            completion(p == .granted)
+            return
+        }
+        AVAudioApplication.requestRecordPermission { granted in
+            Task { @MainActor [weak self] in
+                self?.onEvent?("microphone_permission", ["granted": granted])
+                completion(granted)
+            }
+        }
+    }
 
     /// Лучший установленный голос на языке приложения (улучшенный/премиум, если скачан в настройках iPhone):
     /// русский интерфейс — русский голос (Милена), английский — английский, по региону iPhone (en-GB, en-US…).
@@ -123,6 +195,7 @@ final class Speaker: NSObject {
     /// `details` — строки с показателями для баннера.
     func announce(_ text: String, spoken: String? = nil, notification: Bool, repeatVoice: Bool = false,
                   voiceDelay: TimeInterval = 0, details: String? = nil) {
+        let lead = channel == .handsFree ? Self.handsFreeLead : 0
         switch mode {
         case .off:
             onEvent?("alert_suppressed", ["text": text])
@@ -130,32 +203,32 @@ final class Speaker: NSObject {
             let token = speak(spoken ?? text, times: repeatVoice ? 2 : 1, initialDelay: voiceDelay,
                               bannerText: text, details: details)
             if notification || token == nil { notify(text, details: details, sound: token == nil) }
-            if let token { verifyAudible(token, after: voiceDelay + 4) }
+            if let token { verifyAudible(token, after: voiceDelay + lead + 4) }
         case .tone:
             let token = playTone(times: repeatVoice ? 2 : 1, delay: voiceDelay, bannerText: text, details: details)
             if notification || token == nil { notify(text, details: details, sound: token == nil) }
-            if let token { verifyAudible(token, after: voiceDelay + 0.8) }
+            if let token { verifyAudible(token, after: voiceDelay + lead + 0.8) }
         }
     }
 
-    /// Фраза голосом: навигатор и музыка приглушаются, чужая речь ставится на паузу. Чуть медленнее — разборчивее.
+    /// Фраза голосом выбранным каналом: навигатор и музыка приглушаются, чужая речь ставится на паузу.
+    /// Чуть медленнее — разборчивее. По громкой связи — с паузой `handsFreeLead` перед фразой.
     /// Возвращает номер оповещения или nil, если звук сейчас недоступен (например, телефонный звонок).
     @discardableResult
     func speak(_ text: String, times: Int = 1, initialDelay: TimeInterval = 0,
                bannerText: String? = nil, details: String? = nil) -> Int? {
+        let used: AlertChannel
         do {
-            let s = AVAudioSession.sharedInstance()
-            try s.setCategory(.playback, mode: .voicePrompt,
-                              options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-            try s.setActive(true)
+            used = try activateAlertSession(voice: true)
         } catch {
-            onEvent?("speech_session_error", ["error": "\(error)"])
+            onEvent?("speech_session_error", ["error": "\(error)", "channel": channel.rawValue])
             restoreAfterAlertAudio()
             return nil
         }
         alertSeq += 1
         let token = alertSeq
         let n = max(1, times)
+        let lead = used == .handsFree ? Self.handsFreeLead : 0
         alerts[token] = AlertAudio(text: bannerText ?? text, details: details, allowFallback: bannerText != nil,
                                    remainingUtterances: n)
         let voice = Self.bestVoice
@@ -164,17 +237,18 @@ final class Speaker: NSObject {
             u.voice = voice
             u.rate = AVSpeechUtteranceDefaultSpeechRate * 0.9
             u.volume = 1
-            u.preUtteranceDelay = i > 0 ? 1.2 : initialDelay
+            u.preUtteranceDelay = i > 0 ? 1.2 : initialDelay + lead
             utteranceTokens[ObjectIdentifier(u)] = token
             synth.speak(u)
         }
         onEvent?("speech_requested", ["token": token, "text": text, "times": n,
-                                      "voice": voice?.name ?? "?", "voice_quality": voice?.quality.rawValue ?? -1])
-        scheduleAudioWatchdog(token, after: initialDelay + Double(n) * 6 + 3)
+                                      "voice": voice?.name ?? "?", "voice_quality": voice?.quality.rawValue ?? -1,
+                                      "channel": used.rawValue, "route": routeOutputs])
+        scheduleAudioWatchdog(token, after: initialDelay + lead + Double(n) * 6 + 3)
         return token
     }
 
-    /// Сигнал тем же каналом, что и голос: громкость мультимедиа, звучит в беззвучном режиме,
+    /// Сигнал тем же каналом, что и голос (мультимедиа или громкая связь), звучит в беззвучном режиме,
     /// навигатор приглушается. Возвращает номер оповещения или nil, если проиграть не удалось.
     @discardableResult
     func playTone(_ which: AlertTone? = nil, times: Int = 2, delay: TimeInterval = 0,
@@ -185,10 +259,8 @@ final class Speaker: NSObject {
             return nil
         }
         do {
-            let s = AVAudioSession.sharedInstance()
-            try s.setCategory(.playback, mode: .default,
-                              options: [.duckOthers, .interruptSpokenAudioAndMixWithOthers])
-            try s.setActive(true)
+            let used = try activateAlertSession(voice: false)
+            let delay = delay + (used == .handsFree ? Self.handsFreeLead : 0)
             let p = try AVAudioPlayer(contentsOf: url)
             p.delegate = self
             p.volume = 1
@@ -196,7 +268,8 @@ final class Speaker: NSObject {
             p.prepareToPlay()
             // Задержка через часы аудиоустройства — без таймера, работает и в фоне.
             let ok = delay > 0 ? p.play(atTime: p.deviceCurrentTime + delay) : p.play()
-            onEvent?("tone_started", ["tone": tone.rawValue, "times": times, "ok": ok])
+            onEvent?("tone_started", ["tone": tone.rawValue, "times": times, "ok": ok,
+                                      "channel": used.rawValue, "route": routeOutputs])
             guard ok else {
                 restoreAfterAlertAudio()
                 return nil
@@ -209,7 +282,7 @@ final class Speaker: NSObject {
             scheduleAudioWatchdog(token, after: delay + p.duration * Double(max(1, times)) + 3)
             return token
         } catch {
-            onEvent?("tone_error", ["error": "\(error)"])
+            onEvent?("tone_error", ["error": "\(error)", "channel": channel.rawValue])
             restoreAfterAlertAudio()
             return nil
         }

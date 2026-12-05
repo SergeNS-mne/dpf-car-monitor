@@ -7,6 +7,9 @@ public struct ExhaustTemps: Equatable, Sendable {
     /// Номер датчика (1–4) → °C, только поддерживаемые.
     public let celsius: [Int: Double]
 
+    /// Готовые значения — из профиля машины.
+    public init(celsius: [Int: Double]) { self.celsius = celsius }
+
     /// `data` — 9 байт после `41 78`.
     public init?(data: [UInt8]) {
         guard data.count == 9 else { return nil }
@@ -29,6 +32,11 @@ public struct DPFPressure: Equatable, Sendable {
     public let deltaKPa: Double?
     public let inletKPa: Double?
     public let outletKPa: Double?
+
+    /// Готовые значения — из профиля машины.
+    public init(deltaKPa: Double?, inletKPa: Double?, outletKPa: Double?) {
+        self.deltaKPa = deltaKPa; self.inletKPa = inletKPa; self.outletKPa = outletKPa
+    }
 
     /// `data` — 7 байт после `41 7A`.
     public init?(data: [UInt8]) {

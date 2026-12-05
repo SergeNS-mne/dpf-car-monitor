@@ -42,6 +42,24 @@
           }
         }
       }
+    },
+    "NSMicrophoneUsageDescription" : {
+      "comment" : "Запрос доступа к микрофону (громкая связь)",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hands-free: the app's voice plays in the car like a phone call, so you hear it even over the radio. The app records nothing."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Громкая связь: голос приложения идёт в машину как звонок и слышен даже при радио. Приложение ничего не записывает."
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

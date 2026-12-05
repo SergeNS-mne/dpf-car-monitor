@@ -25,6 +25,10 @@ BACKGROUND MODES
 - audio: used only to play short audible alerts while the phone is locked: a spoken phrase ("DPF regeneration started" / "DPF regeneration finished") or a short alert tone, similar to turn-by-turn navigation prompts. The audio session is activated only for the alert and deactivated right after it. The app never plays silent or continuous audio to stay alive in the background.
 Alerts happen only at the start and the end of an active regeneration, and if the connection drops during one.
 
+MICROPHONE (since build 1.0 (13))
+- The microphone permission is requested only when the user chooses Settings > "Regeneration alert" > "Sound channel" > "Hands-free". Many car stereos do not play the phone's media audio while the radio is on, but they do play hands-free (call) audio over any source. To route the alert there, the app uses the playAndRecord category with the Bluetooth HFP option, which requires microphone permission.
+- The app never records or processes microphone input and has no network access. With the default "Media" channel the microphone is not used at all.
+
 DIAGNOSTICS AND DELETING CODES
 - While monitoring, the app sends read-only requests: standard OBD-II PIDs and read-only data identifiers (UDS 0x22) to a fixed list of Land Rover / Jaguar unit addresses. No address or identifier scanning.
 - Reading faults (Errors tab): OBD-II services 03/07/0A, UDS ReadDTCInformation (0x19 0x02) to the same fixed list, identification (VIN 09 02, part number and software 22 F1xx).

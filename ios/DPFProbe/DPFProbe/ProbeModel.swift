@@ -26,6 +26,20 @@ final class ProbeModel: ObservableObject {
     @Published var alertTone: AlertTone {
         didSet { defaults.set(alertTone.rawValue, forKey: "alertTone"); speaker.tone = alertTone }
     }
+    /// Канал звука оповещения: мультимедиа (как музыка) или громкая связь (как звонок — слышно и при радио).
+    @Published var alertChannel: AlertChannel {
+        didSet {
+            guard alertChannel != oldValue else { return }
+            defaults.set(alertChannel.rawValue, forKey: "alertChannel")
+            speaker.channel = alertChannel
+            log.write("alert_channel", ["channel": alertChannel.rawValue])
+            if alertChannel == .handsFree {
+                speaker.requestMicrophoneIfNeeded { [weak self] granted in self?.microphoneDenied = !granted }
+            }
+        }
+    }
+    /// Громкая связь выбрана, а микрофон запрещён: iOS может не открыть канал «звонка».
+    @Published private(set) var microphoneDenied = false
 
     // MARK: Состояние
 
@@ -156,6 +170,15 @@ final class ProbeModel: ObservableObject {
     private var engineRunningSince: Date?
     /// Уровень масла при пуске (24.11): история по пускам, мм.
     @Published private(set) var oilStartHistory: [OilStartSample] = ProbeModel.loadJSON([OilStartSample].self, "oilStartHistory") ?? []
+
+    // MARK: Уровень масла по методике JLR — автозамер (`reports/OIL_LEVEL_JLR_SPEC.md`, редакция 2 от 05.12.2026)
+    /// Автозамеры на зажигании без пуска, до 100 (`OilJLR`).
+    @Published private(set) var oilJLRHistory: [OilJLRSample] = ProbeModel.loadJSON([OilJLRSample].self, "oilJLRHistory") ?? []
+    /// Последний момент, когда приложение видело работающий двигатель: время остановки, если саму остановку не видело.
+    private var lastEngineRunSeenAt: Date? = UserDefaults.standard.object(forKey: "lastEngineRunSeenAt") as? Date
+    /// Остановка, за которую замер уже сохранён: один замер на стоянку.
+    private var oilJLRSavedForStop: Date? = UserDefaults.standard.object(forKey: "oilJLRSavedForStop") as? Date
+
     /// В этом подключении приложение видело двигатель заглушённым (обороты 0 или блок молчит на 010C).
     private var engineOffSeen = false
     /// Пуск, который приложение видело (до него двигатель был заглушён), и снят ли уже замер при пуске.
@@ -249,7 +272,10 @@ final class ProbeModel: ObservableObject {
     /// единого расхождения) «Состояние» читается и считается по профилю; встроенные `HealthGroup`/`HealthDecoder`
     /// считают те же ответы «в тени» как страховка, расхождения — в журнал (`profile_mismatch`).
     /// nil — файл профиля не прочитался: работаем по встроенному списку, как до профилей.
-    private let vehicleProfile: VehicleProfile? = VehicleProfiles.load(VehicleProfiles.l494_2017_306DT)
+    /// С 03.12.2026 (сборка 1.0 (10), три поездки на сборке 9 без единого расхождения) по профилю считается и главный
+    /// экран DPF; встроенные разборщики — в тени (`shadowCheckDPF`).
+    private static let loadedProfile: VehicleProfile? = VehicleProfiles.load(VehicleProfiles.l494_2017_306DT)
+    private let vehicleProfile: VehicleProfile? = ProbeModel.loadedProfile
     /// Группы «Состояния»: из профиля, иначе встроенные.
     private var activeHealthGroups: [HealthGroup] { vehicleProfile?.healthGroups ?? HealthGroup.all }
     /// Сколько расхождений уже записано за запуск (не засорять журнал, если профиль ошибается систематически).
@@ -390,7 +416,14 @@ final class ProbeModel: ObservableObject {
 
     /// Двигатель (7E0): DPF, температуры выхлопа, перепад, обороты, скорость, ОЖ, масло;
     /// коробка (7E1): температура масла АКПП (заводской запрос Car Scanner).
+    /// Встроенный список — запасной, если профиль не прочитался; основной — `defaultPollText` из профиля.
     static let defaultCommands = "ATSH7E0\n018B\n22061F\n0178\n017A\n010C\n010D\n0105\n015C\nATSH7E1\n221E69"
+    /// Список основного опроса по умолчанию — из профиля машины.
+    static var defaultPollText: String { loadedProfile?.dpfPollText ?? defaultCommands }
+    /// Как часто читать пробег с регенерации (0434) — из профиля.
+    private var kmSinceRegenEvery: TimeInterval {
+        vehicleProfile?.dpfCommand(DistanceSinceRegen.command)?.everySeconds ?? Self.kmSinceRegenInterval
+    }
     /// Прежние наборы по умолчанию — заменяются новым автоматически (свои правки пользователя не трогаем).
     private static let oldDefaultCommands: Set<String> = ["010C", "ATSH7E0\n018B\n22061F\n010C",
                                                           "ATSH7E0\n018B\n22061F\n0178\n017A\n010C\n010D"]
@@ -465,7 +498,8 @@ final class ProbeModel: ObservableObject {
         let d = UserDefaults.standard
         // Старое значение тестовой версии (только обороты) заменяем на набор DPF.
         let stored = d.string(forKey: "commandsText")
-        commandsText = (stored == nil || Self.oldDefaultCommands.contains(stored!)) ? Self.defaultCommands : stored!
+        commandsText = (stored == nil || stored == Self.defaultCommands || Self.oldDefaultCommands.contains(stored!))
+            ? Self.defaultPollText : stored!
         // Старая настройка «голос вкл/выкл» переносится: выключенный голос → «Звуковой сигнал».
         if let m = AlertMode(rawValue: d.string(forKey: "alertMode") ?? "") {
             alertMode = m
@@ -473,6 +507,7 @@ final class ProbeModel: ObservableObject {
             alertMode = (d.object(forKey: "voiceEnabled") as? Bool ?? true) ? .voice : .tone
         }
         alertTone = AlertTone(rawValue: d.string(forKey: "alertTone") ?? "") ?? .triple
+        alertChannel = AlertChannel(rawValue: d.string(forKey: "alertChannel") ?? "") ?? .media
         if let h = Self.loadHistory() {
             regenHistory = h
             historyLoaded = true
@@ -486,6 +521,8 @@ final class ProbeModel: ObservableObject {
         gapTracker.threshold = gapThreshold
         speaker.mode = alertMode
         speaker.tone = alertTone
+        speaker.channel = alertChannel
+        microphoneDenied = alertChannel == .handsFree && speaker.microphoneDenied
 
         let sink: (String, [String: Any]) -> Void = { [weak self] e, f in self?.log.write(e, f) }
         link.onEvent = sink
@@ -810,6 +847,7 @@ final class ProbeModel: ObservableObject {
         suspensionHistory = Self.loadJSON([SuspensionSample].self, "suspensionHistory") ?? []
         oilHistory = Self.loadJSON([OilLevelSample].self, "oilLevelHistory") ?? []
         oilSettled = Self.loadJSON(OilLevelSample.self, "oilSettled")
+        oilJLRHistory = Self.loadJSON([OilJLRSample].self, "oilJLRHistory") ?? []
         bypassSamples = Self.loadJSON([BypassSample].self, "bypassSamples") ?? []
         log.write("demo_exited")
     }
@@ -864,6 +902,12 @@ final class ProbeModel: ObservableObject {
         ]
         oilHistory = [OilLevelSample(date: now, levelMM: 120, volumeL: 5.7)]   // 21.11 12:11, масло 87 °C
         oilSettled = oilHistory.last
+        // Уровень по JLR в демо — уровни при пуске из журналов 01–03.12 (мм, масло °C): утром ниже, после поездки выше.
+        let jlr: [(Int, Double, Int, Double)] = [(135, 6.8, 2519, -2), (143, 7.2, 20, 76), (140, 7.1, 18, 88), (137, 6.9, 2475, 2)]
+        oilJLRHistory = jlr.enumerated().map { i, v in
+            OilJLRSample(date: now.addingTimeInterval(Double(i - jlr.count) * 86_400 / 2), levelMM: v.0, volumeL: v.1,
+                         standingMin: v.2, oilC: v.3, odometerKm: 152_340 + i * 60, stopExact: true)
+        }
         // Байпас 21.11 на прогретом двигателе: открыт — медиана 57 °C, закрыт — 47 °C.
         bypassSamples = [48, 48, 50, 53, 57, 59, 61, 70, 79].map { BypassSample(date: now, open: true, gasC: Double($0)) }
             + [46, 46, 47, 47, 47, 48, 50, 53, 64].map { BypassSample(date: now, open: false, gasC: Double($0)) }
@@ -974,6 +1018,8 @@ final class ProbeModel: ObservableObject {
         @unknown default: name = "unknown"
         }
         log.write("scene_phase", ["phase": name])
+        // Микрофон для громкой связи могли разрешить или запретить в Настройках iPhone.
+        if phase == .active { microphoneDenied = alertChannel == .handsFree && speaker.microphoneDenied }
         // Каждый раз при открытии: спросить разрешение на уведомления, если ещё не спрашивали,
         // и обновить его состояние (пользователь мог изменить его в Настройках).
         if phase == .active {
@@ -1606,8 +1652,10 @@ final class ProbeModel: ObservableObject {
         if group == "oil", let lvl = health.oilLevelMM, let start = engineStartObserved, !oilStartTaken {
             oilStartTaken = true
             let run = now.timeIntervalSince(start)
+            // 0 — блок только проснулся, не уровень; и не больше одной записи за пуск (03.12.2026).
             if OilStartLevel.isStartReading(engineOffSeenBeforeStart: true, engineRunS: run), !demo,
-               !RegenHistoryPolicy.isEmulator(adapterName: savedAdapterName) {
+               !RegenHistoryPolicy.isEmulator(adapterName: savedAdapterName),
+               OilStartLevel.shouldRecord(levelMM: lvl, lastRecordAt: oilStartHistory.last?.date, now: now) {
                 let standing = lastEngineOffAt.flatMap { $0 < start ? Int(start.timeIntervalSince($0) / 60) : nil }
                 let sample = OilStartSample(date: now, levelMM: lvl, standingMin: standing, oilC: oilC)
                 oilStartHistory.append(sample)
@@ -1675,14 +1723,10 @@ final class ProbeModel: ObservableObject {
         let r = await elm.send(DistanceSinceRegen.command, timeout: 2)
         guard r.ok, let reply = r.reply,
               let data = OBD.positiveData(lines: reply.lines, request: [0x22, 0x04, 0x34]),
-              let km = DistanceSinceRegen.km(data) else {
-            if let reply = r.reply, let data = OBD.positiveData(lines: reply.lines, request: [0x22, 0x04, 0x34]) {
-                shadowCheckDPF(DistanceSinceRegen.command, data: data)
-            }
+              let km = dpfValues(DistanceSinceRegen.command, data: data).values.kmSinceRegen else {
             log.write("km_since_regen", ["status": r.failure ?? "unparsed", "raw": r.raw.replacingOccurrences(of: "\r", with: " | ")])
             return nil
         }
-        shadowCheckDPF(DistanceSinceRegen.command, data: data)
         log.write("km_since_regen", ["km": (km * 100).rounded() / 100])
         guard !demo, !RegenHistoryPolicy.isEmulator(adapterName: savedAdapterName) else { return km }
         // Во время активной ЭБУ сбрасывает счётчик постепенно: значение только в журнал, хранимое остаётся
@@ -1903,6 +1947,70 @@ final class ProbeModel: ObservableObject {
 
     /// Удалить можно только с заглушенным двигателем и включённым зажиганием, на связи, не во время диагностики.
     var canClearCodes: Bool { canScanErrors && !errorScanRunning && !clearing && engineOffIgnitionOn }
+
+    // MARK: Уровень масла по методике JLR — автозамер
+
+    /// Сразу после настройки адаптера, до круга опроса: на зажигании без пуска адаптер живёт 6–30 с (журналы 05.12.2026).
+    /// Обороты 0 и с остановки 15 мин и больше — один раз `2203E6`, `2203F2`, `015C`. Возвращает выставленный адрес блока.
+    private func autoOilJLR() async -> String? {
+        guard !demo, !onEmulator, running, !Task.isCancelled else { return nil }
+        let h = await elm.send("ATSH7E0")
+        guard h.ok else { return nil }
+        let r = await elm.send("010C")
+        record(r, isPoll: true)
+        guard r.ok, let rpmNow = rpm else { return "ATSH7E0" }
+        let now = Date()
+        let stop = OilJLR.stopMoment(lastEngineOffAt: lastEngineOffAt, lastRunSeenAt: lastEngineRunSeenAt)
+        guard let decision = OilJLR.autoDecision(rpm: rpmNow, stop: stop.date, now: now, savedForStop: oilJLRSavedForStop)
+        else { return "ATSH7E0" }
+        let standing = OilJLR.standingMinutes(lastEngineOffAt: stop.date, now: now)
+        var f: [String: Any] = ["rpm": Int(rpmNow), "standing_min": standing ?? -1, "stop_exact": stop.exact]
+        switch decision {
+        case .alreadySaved:
+            return "ATSH7E0"
+        case .tooEarly:
+            f["result"] = OilJLR.Result.tooEarly.rawValue
+            log.write("oil_level_jlr", f)
+            return "ATSH7E0"
+        case .measure:
+            break
+        }
+        var raw: [String: String] = [:]
+        var s = HealthSnapshot()
+        var levelAnswered = false
+        for cmd in OilJLR.commands {
+            let r = await elm.send(cmd, timeout: 2)
+            if let rep = r.reply, let d = OBD.positiveData(lines: rep.lines, request: HealthDecoder.request(cmd)) {
+                raw[cmd] = d.map { String(format: "%02X", $0) }.joined()
+                if cmd == "2203E6" { levelAnswered = true }
+                if let pc = vehicleProfile?.command(cmd) { ProfileDecoder.apply(pc, data: d, to: &s) }
+                else { HealthDecoder.apply(cmd, data: d, to: &s) }
+            } else {
+                raw[cmd] = r.failure ?? (r.raw.uppercased().contains("NO DATA") ? "no_data" : "neg")
+            }
+        }
+        let t = await elm.send("015C", timeout: 2)
+        record(t, isPoll: true)
+        let oil = t.ok ? OilJLR.oilTemperature(oilC) : nil
+        let level = levelAnswered ? s.oilLevelMM : nil
+        let result = OilJLR.result(levelMM: level)
+        f["result"] = result.rawValue
+        f["level_mm"] = level ?? -1
+        f["volume_l"] = s.oilVolumeL ?? -1
+        f["raw_03E6"] = raw["2203E6"] ?? ""
+        f["raw_03F2"] = raw["2203F2"] ?? ""
+        f["oil_c"] = oil ?? -99
+        log.write("oil_level_jlr", f)
+        if result == .saved, let lvl = level {
+            let sample = OilJLRSample(date: now, levelMM: lvl, volumeL: s.oilVolumeL, standingMin: standing, oilC: oil,
+                                      odometerKm: health.odometerKm, stopExact: stop.date == nil ? nil : stop.exact)
+            oilJLRHistory = OilJLR.appending(sample, to: oilJLRHistory)
+            saveJSON(oilJLRHistory, "oilJLRHistory")
+            oilJLRSavedForStop = stop.date
+            UserDefaults.standard.set(stop.date, forKey: "oilJLRSavedForStop")
+        }
+        return "ATSH7E0"
+    }
 
     func startErrorScan() {
         guard canScanErrors, !errorScanRunning else { return }
@@ -2669,7 +2777,8 @@ final class ProbeModel: ObservableObject {
             speaker.announce(String(localized: "Связь с адаптером восстановлена"), notification: false)
         }
 
-        var currentHeader: String? = nil
+        // Уровень масла по JLR — до круга опроса: на зажигании адаптер может уснуть через несколько секунд.
+        var currentHeader: String? = await autoOilJLR()
         var cycleIndex = 0
         while running && !Task.isCancelled {
             cycleIndex += 1
@@ -2742,7 +2851,7 @@ final class ProbeModel: ObservableObject {
             }
             // Пробег после регенерации (0434): при подключении, потом раз в 30 с, при работающем двигателе.
             if (rpm ?? 0) >= EngineStopDetector.stoppedBelowRPM,
-               kmSinceRegenReadAt.map({ Date().timeIntervalSince($0) >= Self.kmSinceRegenInterval }) ?? true {
+               kmSinceRegenReadAt.map({ Date().timeIntervalSince($0) >= kmSinceRegenEvery }) ?? true {
                 kmSinceRegenReadAt = Date()
                 if currentHeader != "ATSH7E0" {
                     let h = await elm.send("ATSH7E0")
@@ -2840,7 +2949,7 @@ final class ProbeModel: ObservableObject {
                 }
                 var rpmNow: Double?
                 if p.ok, let reply = p.reply, let data = OBD.positiveData(lines: reply.lines, request: [0x01, 0x0C]) {
-                    rpmNow = OBD.rpm(data)
+                    rpmNow = dpfValues("010C", data: data).values.rpm
                 }
                 log.write("restart_probe", ["v": v, "rpm": rpmNow ?? -1, "status": p.failure ?? p.reply?.status.rawValue ?? "?"])
                 if RestartWatch.isRestart(rpm: rpmNow) {
@@ -2906,17 +3015,20 @@ final class ProbeModel: ObservableObject {
             success = true
             let hex = data.map { String(format: "%02X", $0) }.joined()
             if !isIdentifier { fields["data_hex"] = hex }
-            shadowCheckDPF(r.command, data: data)
+            // Ключ — байты запроса, как они ушли в машину (`01 0C` в своём списке = `010C`).
+            let (dv, accepted) = dpfValues(req.map { String(format: "%02X", $0) }.joined(), data: data)
             switch req {
             case [0x01, 0x78]:
-                if let e = ExhaustTemps(data: data) {
+                if accepted {
+                    let e = ExhaustTemps(celsius: dv.egt)
                     exhaust = e
                     if let m = e.maxCelsius { fields["egt_max_c"] = m }
                     // Каждый датчик отдельно: «egt_c": {"1": 125.8, "3": 108.0, …}
                     fields["egt_c"] = Dictionary(uniqueKeysWithValues: e.celsius.map { (String($0.key), ($0.value * 10).rounded() / 10) })
                 }
             case [0x01, 0x7A]:
-                if let pr = DPFPressure(data: data) {
+                if accepted {
+                    let pr = DPFPressure(deltaKPa: dv.dpDeltaKPa, inletKPa: dv.dpInletKPa, outletKPa: dv.dpOutletKPa)
                     dpfPressure = pr
                     if let dp = pr.deltaKPa {
                         fields["dpf_dp_kpa"] = dp
@@ -2930,13 +3042,13 @@ final class ProbeModel: ObservableObject {
                     }
                 }
             case [0x01, 0x0D]:
-                if let v = data.first {
-                    speedKmh = Double(v); fields["speed_kmh"] = Int(v)
-                    engineStop.noteSpeed(Double(v))
+                if let v = dv.speedKmh {
+                    speedKmh = v; fields["speed_kmh"] = Int(v)
+                    engineStop.noteSpeed(v)
                     noteStill()
                 }
             case [0x01, 0x0C]:
-                if let v = OBD.rpm(data) {
+                if let v = dv.rpm {
                     rpm = v; fields["rpm"] = v
                     let running = v >= EngineStopDetector.stoppedBelowRPM
                     if running, engineRunningSince == nil, engineOffSeen {
@@ -2944,10 +3056,19 @@ final class ProbeModel: ObservableObject {
                         oilStartTaken = false
                         oilRecheckAt = Date()           // «Масло» — сразу, вне очереди: замер нужен в первые секунды
                     }
+                    if running {
+                        // Для автозамера масла по JLR: если связь пропадёт на ходу, остановка — не раньше этого момента.
+                        let now = Date()
+                        if lastEngineRunSeenAt.map({ now.timeIntervalSince($0) >= 10 }) ?? true {
+                            UserDefaults.standard.set(now, forKey: "lastEngineRunSeenAt")
+                        }
+                        lastEngineRunSeenAt = now
+                    }
                     if !running {
                         if engineRunningSince != nil {
                             lastEngineOffAt = Date()
                             UserDefaults.standard.set(lastEngineOffAt, forKey: "lastEngineOffAt")
+                            UserDefaults.standard.set(lastEngineRunSeenAt, forKey: "lastEngineRunSeenAt")
                         }
                         engineOffSeen = true
                     }
@@ -2966,17 +3087,17 @@ final class ProbeModel: ObservableObject {
                     noteStill()
                 }
             case [0x01, 0x05]:
-                if let v = FluidTemps.standard(data) { coolantC = v; fields["coolant_c"] = v }
+                if let v = dv.coolantC { coolantC = v; fields["coolant_c"] = v }
             case [0x01, 0x5C]:
-                if let v = FluidTemps.standard(data) { oilC = v; fields["oil_c"] = v }
+                if let v = dv.oilC { oilC = v; fields["oil_c"] = v }
             case [0x22, 0x1E, 0x69]:
                 atfHex = hex
-                atfC = FluidTemps.transmission(data)
+                atfC = dv.atfC
                 if let v = atfC { fields["atf_c"] = v } else { fields["atf_decode"] = "unverified_format" }
             case [0x01, 0x8B]:
-                handleRegenReport(data, fields: &fields)
+                handleRegenReport(dv, accepted: accepted, fields: &fields)
             case [0x22, 0x06, 0x1F]:
-                let s = SootReading(raw: data)
+                let s = SootReading(raw: data, grams: dv.sootG)
                 soot = s
                 if let g = s.grams { appendSoot(g) }
                 dpfUpdatedAt = Date()
@@ -3034,32 +3155,45 @@ final class ProbeModel: ObservableObject {
 
     // MARK: DPF
 
-    /// Главный экран по профилю «в тени» (шаг 2, 02.12.2026): тот же ответ встроенным разбором и формулой профиля —
-    /// должно совпасть до знака. На экран по-прежнему идёт встроенный разбор; расхождение — `profile_mismatch`.
-    private func shadowCheckDPF(_ cmd: String, data: [UInt8]) {
-        guard let pc = vehicleProfile?.dpfCommand(cmd.uppercased()), dpfMismatchLogged < 20 else { return }
-        let diff = ProfileDecoder.decodeDPF(pc, data: data).differences(from: BuiltinDPFDecoder.decode(pc.cmd, data: data))
-        guard !diff.isEmpty else { return }
-        dpfMismatchLogged += 1
-        log.write("profile_mismatch", ["group": "dpf", "cmd": pc.cmd, "fields": diff.joined(separator: ",")])
+    /// Значения главного экрана из ответа. С 1.0 (10) — по профилю машины; встроенный разбор считает тот же ответ
+    /// «в тени» (должно совпасть до знака, расхождение — `profile_mismatch` с `group: dpf`). Без профиля или команды
+    /// в нём — встроенный разбор, как до профилей. `accepted` — ответ верной длины (иначе экран держит прежнее).
+    private func dpfValues(_ cmd: String, data: [UInt8]) -> (values: DPFValues, accepted: Bool) {
+        let key = cmd.uppercased()
+        let builtin = BuiltinDPFDecoder.decode(key, data: data)
+        let builtinOK = BuiltinDPFDecoder.accepts(key, data: data)
+        guard let pc = vehicleProfile?.dpfCommand(key) else { return (builtin, builtinOK) }
+        let values = ProfileDecoder.decodeDPF(pc, data: data)
+        let accepted = ProfileDecoder.dpfAccepts(pc, data: data)
+        shadowCheckDPF(pc.cmd, values: values, accepted: accepted, builtin: builtin, builtinOK: builtinOK)
+        return (values, accepted)
     }
 
-    private func handleRegenReport(_ data: [UInt8], fields: inout [String: Any]) {
-        guard let report = RegenReport(data: data) else {
+    private func shadowCheckDPF(_ cmd: String, values: DPFValues, accepted: Bool, builtin: DPFValues, builtinOK: Bool) {
+        guard dpfMismatchLogged < 20 else { return }
+        var diff = values.differences(from: builtin)
+        if accepted != builtinOK { diff.append("accepted") }
+        guard !diff.isEmpty else { return }
+        dpfMismatchLogged += 1
+        log.write("profile_mismatch", ["group": "dpf", "cmd": cmd, "fields": diff.joined(separator: ",")])
+    }
+
+    private func handleRegenReport(_ v: DPFValues, accepted: Bool, fields: inout [String: Any]) {
+        guard accepted, let state = v.regenState else {
             fields["regen_decode"] = "bad_length"
             return
         }
-        regenLastRead = report.state
-        triggerPercent = report.triggerPercent
-        avgDistanceKm = report.averageDistanceKm
-        avgIntervalMin = report.averageIntervalMin
+        regenLastRead = state
+        triggerPercent = v.triggerPercent
+        avgDistanceKm = v.avgDistanceKm
+        avgIntervalMin = v.avgIntervalMin
         dpfUpdatedAt = Date()
-        fields["regen_read"] = report.state.rawValue
-        if let p = report.triggerPercent { fields["trigger_pct"] = (p * 10).rounded() / 10 }
-        if let km = report.averageDistanceKm { fields["avg_regen_km"] = km }
-        if let m = report.averageIntervalMin { fields["avg_regen_min"] = m }
+        fields["regen_read"] = state.rawValue
+        if let p = v.triggerPercent { fields["trigger_pct"] = (p * 10).rounded() / 10 }
+        if let km = v.avgDistanceKm { fields["avg_regen_km"] = km }
+        if let m = v.avgIntervalMin { fields["avg_regen_min"] = m }
 
-        let event = regenFSM.observe(report.state)
+        let event = regenFSM.observe(state)
         let previous = regen
         regen = regenFSM.state
         // Таймер на экране: пассивная и активная — это регенерация; сбрасываем при смене фазы.

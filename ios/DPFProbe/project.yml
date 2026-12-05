@@ -12,7 +12,7 @@ settings:
     SWIFT_VERSION: "5.0"
     # Версия (App Store) и номер сборки: каждая загрузка в App Store Connect — номер сборки +1.
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "9"
+    CURRENT_PROJECT_VERSION: "13"
     CODE_SIGN_STYLE: Automatic
     DEVELOPMENT_TEAM: 2L47FU9UZ9   # команда владельца: Apple Developer Program с 28.11.2026 (тот же ID, что был у Personal Team)
     TARGETED_DEVICE_FAMILY: "1"
@@ -48,6 +48,7 @@ targets:
         UIRequiresFullScreen: true
         UIBackgroundModes: [bluetooth-central, audio]
         NSBluetoothAlwaysUsageDescription: "Подключение к OBD-адаптеру автомобиля для чтения данных."
+        NSMicrophoneUsageDescription: "Громкая связь: голос приложения идёт в машину как звонок и слышен даже при радио. Приложение ничего не записывает."
         NSSupportsLiveActivities: true
         NSSupportsLiveActivitiesFrequentUpdates: true
         # Своего шифрования нет (сети нет вообще) — App Store Connect не спрашивает про экспорт при каждой сборке.

@@ -82,7 +82,7 @@ final class VehicleProfileTests: XCTestCase {
 
     // MARK: Главный экран (шаг 2)
 
-    /// Список основного опроса из профиля — ровно тот, что встроен в приложение (`ProbeModel.defaultCommands`).
+    /// Список основного опроса из профиля — ровно тот, что встроен в приложение запасным (`ProbeModel.defaultCommands`).
     func testDPFPollMatchesApp() throws {
         let dir = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
             .deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("DPFProbe/ProbeModel.swift")
@@ -108,7 +108,11 @@ final class VehicleProfileTests: XCTestCase {
     private func checkDPF(_ c: VehicleProfile.Command, _ d: [UInt8], file: StaticString = #filePath, line: UInt = #line) -> Bool {
         let old = BuiltinDPFDecoder.decode(c.cmd, data: d)
         let new = ProfileDecoder.decodeDPF(c, data: d)
-        let diff = new.differences(from: old)
+        var diff = new.differences(from: old)
+        // «Ответ годится» (018B, 0178, 017A: иначе экран держит прежние значения) — тоже одинаково.
+        if ProfileDecoder.dpfAccepts(c, data: d) != BuiltinDPFDecoder.accepts(c.cmd, data: d), ["018B", "0178", "017A"].contains(c.cmd) {
+            diff.append("accepted")
+        }
         if !diff.isEmpty {
             XCTFail("\(c.cmd) \(d.map { String(format: "%02X", $0) }.joined()): различаются \(diff)", file: file, line: line)
             return false

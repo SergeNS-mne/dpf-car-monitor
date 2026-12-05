@@ -24,6 +24,8 @@
 	<false/>
 	<key>NSBluetoothAlwaysUsageDescription</key>
 	<string>Подключение к OBD-адаптеру автомобиля для чтения данных.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Громкая связь: голос приложения идёт в машину как звонок и слышен даже при радио. Приложение ничего не записывает.</string>
 	<key>NSSupportsLiveActivities</key>
 	<true/>
 	<key>NSSupportsLiveActivitiesFrequentUpdates</key>

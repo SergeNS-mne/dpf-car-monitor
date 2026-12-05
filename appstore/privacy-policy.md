@@ -2,7 +2,7 @@
 
 App Store требует **ссылку** на политику (поле Privacy Policy URL). Опубликовано 28.11.2026 на GitHub Pages: https://sergens-mne.github.io/dpf-car-monitor/privacy/ (репозиторий `SergeNS-mne/dpf-car-monitor`). Меняешь текст здесь — обнови и страницу.
 
-Всё в тексте сверено с кодом на 28.11.2026 (включая чтение и удаление ошибок, вкладку «Состояние» и журнал): сети в приложении нет (ни `URLSession`, ни сторонних библиотек), данные лежат только на телефоне. Кнопка поиска кода открывает браузер — это переход по ссылке, который делает сам пользователь (в запросе код ошибки и модель машины, без VIN). Если когда-нибудь появится сеть, аналитика или облако — текст и ответы «App Privacy» в App Store Connect нужно поменять **до** выпуска такой версии.
+Всё в тексте сверено с кодом на 28.11.2026 (включая чтение и удаление ошибок, вкладку «Состояние» и журнал), пункт про микрофон — 05.12.2026, сборка 1.0 (13): в коде нет записи звука (`AVAudioRecorder`, `AVAudioEngine`, вход микрофона, распознавание речи) и сети: сети в приложении нет (ни `URLSession`, ни сторонних библиотек), данные лежат только на телефоне. Кнопка поиска кода открывает браузер — это переход по ссылке, который делает сам пользователь (в запросе код ошибки и модель машины, без VIN). Если когда-нибудь появится сеть, аналитика или облако — текст и ответы «App Privacy» в App Store Connect нужно поменять **до** выпуска такой версии.
 
 ---
 
@@ -10,7 +10,7 @@ App Store требует **ссылку** на политику (поле Privac
 
 **Политика конфиденциальности приложения DPF Car Monitor**
 
-Дата вступления в силу: 28 ноября 2026 г.
+Дата вступления в силу: 5 декабря 2026 г. (первая редакция — 28 ноября 2026 г.)
 Разработчик: Sergey Starikov. Связь: serge.st@yahoo.com.
 
 **Коротко:** приложение не собирает, не передаёт и не продаёт ваши данные. Всё, что оно получает от автомобиля, остаётся на вашем iPhone.
@@ -23,8 +23,9 @@ App Store требует **ссылку** на политику (поле Privac
 6. **Отправка отчёта и журнала.** Отчёт диагностики (PDF, в нём есть VIN) и журнал (в разделе «Служебное») отправляются, только если вы сами нажмёте «Отправить» и выберете, куда (почта, мессенджер и т. п.). Без этого разработчик их не получает.
 7. **Поиск кода ошибки.** Кнопка поиска открывает браузер с поисковым запросом: код ошибки и модель автомобиля. VIN в запрос не входит. Дальше действует политика конфиденциальности поисковой системы.
 8. **Уведомления.** Уведомления о регенерации формируются на самом телефоне; через серверы они не проходят.
-9. **Дети.** Приложение не предназначено для детей и не собирает данные о них.
-10. **Изменения.** Если политика изменится, новая редакция появится на этой странице с новой датой.
+9. **Микрофон.** Приложение просит доступ к микрофону, только если в настройках оповещения вы выбрали «Канал звука → Громкая связь». Тогда голос и сигнал идут в машину как телефонный звонок и слышны даже при радио, а iOS открывает канал звонка только вместе с микрофоном. Приложение ничего не записывает, не слушает и не передаёт: в нём нет функций записи звука и нет выхода в интернет. Когда приложение пользовалось микрофоном, видно в настройках iPhone: «Конфиденциальность и безопасность» → «Отчёт о конфиденциальности приложений». Доступ можно запретить в любой момент — тогда выберите «Мультимедиа».
+10. **Дети.** Приложение не предназначено для детей и не собирает данные о них.
+11. **Изменения.** Если политика изменится, новая редакция появится на этой странице с новой датой.
 
 ---
 
@@ -32,7 +33,7 @@ App Store требует **ссылку** на политику (поле Privac
 
 **DPF Car Monitor — Privacy Policy**
 
-Effective date: November 28, 2026
+Effective date: December 5, 2026 (first version: November 28, 2026)
 Developer: Sergey Starikov. Contact: serge.st@yahoo.com.
 
 **In short:** the app does not collect, transmit or sell your data. Everything it reads from your car stays on your iPhone.
@@ -45,8 +46,9 @@ Developer: Sergey Starikov. Contact: serge.st@yahoo.com.
 6. **Sharing a report or the log.** A diagnostic report (PDF, it includes the VIN) and the log (Settings → "Service") are sent only if you tap Send and choose where to send them (email, messenger, etc.). Otherwise the developer never receives them.
 7. **Searching a fault code.** The search button opens the browser with a search query: the fault code and the car model. The VIN is never included. The search engine's own privacy policy applies from there.
 8. **Notifications.** Regeneration notifications are created on the phone itself and do not pass through any server.
-9. **Children.** The app is not directed at children and does not collect data about them.
-10. **Changes.** If this policy changes, the new version will be posted on this page with a new effective date.
+9. **Microphone.** The app asks for microphone access only if you choose "Sound channel → Hands-free" in the alert settings. The voice and tone then play in the car like a phone call, so you hear them even over the radio, and iOS opens the call channel only together with the microphone. The app records, listens to and transmits nothing: it has no audio recording functions and no internet access. You can see when the app used the microphone in iPhone Settings → Privacy & Security → App Privacy Report. You can turn the access off at any time — then choose "Media".
+10. **Children.** The app is not directed at children and does not collect data about them.
+11. **Changes.** If this policy changes, the new version will be posted on this page with a new effective date.
 
 ---
 

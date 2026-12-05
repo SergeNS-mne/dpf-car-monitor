@@ -1,11 +1,11 @@
 import Foundation
 
-// MARK: - Главный экран DPF по профилю (шаг 2, 02.12.2026)
+// MARK: - Главный экран DPF по профилю (шаг 2: в тени 02.12.2026, на экране с 1.0 (10), 03.12.2026)
 //
 // Значения основного опроса: регенерация и заполнение (018B), сажа (061F), выхлоп (0178), перепад (017A), обороты,
-// скорость, ОЖ, масло, АКПП, пробег с регенерации (0434). Пока «в тени»: приложение показывает значения встроенных
-// разборщиков (`RegenReport`, `SootReading`, `ExhaustTemps`, `DPFPressure`, `FluidTemps`, `OBD.rpm`,
-// `DistanceSinceRegen`); профиль считает те же ответы параллельно, расхождения — `profile_mismatch` с `group: dpf`.
+// скорость, ОЖ, масло, АКПП, пробег с регенерации (0434). На экран идут значения профиля; встроенные разборщики
+// (`RegenReport`, `SootReading`, `ExhaustTemps`, `DPFPressure`, `FluidTemps`, `OBD.rpm`, `DistanceSinceRegen`)
+// считают те же ответы «в тени», расхождения — `profile_mismatch` с `group: dpf`.
 
 /// Значения главного экрана из одного ответа. nil — в этом ответе значения нет.
 public struct DPFValues: Equatable, Sendable {
@@ -105,22 +105,39 @@ public enum BuiltinDPFDecoder {
         }
         return v
     }
+
+    /// Ответ годится целиком (длина верная). Важно для 018B, 0178, 017A: «датчиков нет» и «ответ не той длины»
+    /// дают одинаково пустые значения, но во втором случае экран сохраняет прежние.
+    public static func accepts(_ cmd: String, data: [UInt8]) -> Bool {
+        switch cmd {
+        case "018B": return RegenReport(data: data) != nil
+        case "0178": return ExhaustTemps(data: data) != nil
+        case "017A": return DPFPressure(data: data) != nil
+        default: return true
+        }
+    }
 }
 
 extension ProfileDecoder {
     /// Ответ на команду главного экрана по профилю → значения.
     public static func decodeDPF(_ c: VehicleProfile.Command, data d: [UInt8]) -> DPFValues {
         var v = DPFValues()
-        if let n = c.exactBytes, d.count != n { return v }
-        if c.keepOnShort == true {
-            let need = c.signals.map { bitsNeeded($0.fmt) }.max() ?? 0
-            guard d.count * 8 >= need else { return v }
-        }
+        guard dpfAccepts(c, data: d) else { return v }
         if let name = c.decoder { standardDPF(name, data: d, to: &v) }
         for sig in c.signals {
             v.assign(sig.id, value(d, sig.fmt, bix: sig.fmt.bix ?? 0))
         }
         return v
+    }
+
+    /// Ответ годится целиком: длина `exactBytes` и (для `keepOnShort`) хватает байт на все сигналы.
+    public static func dpfAccepts(_ c: VehicleProfile.Command, data d: [UInt8]) -> Bool {
+        if let n = c.exactBytes, d.count != n { return false }
+        if c.keepOnShort == true {
+            let need = c.signals.map { bitsNeeded($0.fmt) }.max() ?? 0
+            if d.count * 8 < need { return false }
+        }
+        return true
     }
 
     /// Стандартные расшифровки SAE J1979 главного экрана, которые формулой не описать.

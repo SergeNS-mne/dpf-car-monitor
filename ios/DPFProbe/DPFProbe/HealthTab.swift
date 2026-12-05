@@ -1,11 +1,13 @@
 import SwiftUI
-import Charts
 import ProbeCore
 
 // Вкладка «Состояние» (дизайн утверждён владельцем 21.11.2026): белые раскрывающиеся карточки, стрелка слева,
 // серый значок, справа в заголовке — слово-статус; цветом только статус и графики (DESIGN.md).
 // Данные — `ProbeModel.health` (читается группами в опросе: раз в 60 с, при открытой вкладке — раз в 10 с).
 // Демо для снимков: `-demoDPF passive -openState [-expand=oil,suspension]`.
+
+/// Переходы с вкладки «Состояние» на отдельные экраны.
+enum HealthRoute: Hashable { case oilJLR, oilJLRJournal }
 
 enum HealthBlock: String, CaseIterable, Identifiable {
     case oil, cooling, turbo, egr, injectors, gearbox, suspension, tyres
@@ -73,6 +75,21 @@ struct HealthTab: View {
     }
 
     var body: some View {
+        // Своя шапка «Состояние» — системная панель скрыта; она нужна только экрану «Масло по JLR» (кнопка назад).
+        NavigationStack {
+            content
+                .navigationTitle("Состояние")
+                .toolbar(.hidden, for: .navigationBar)
+                .navigationDestination(for: HealthRoute.self) { r in
+                    switch r {
+                    case .oilJLR: OilJLRView(model: model)
+                    case .oilJLRJournal: OilJLRJournalView(model: model)
+                    }
+                }
+        }
+    }
+
+    private var content: some View {
         ScrollView {
             VStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 2) {
@@ -173,19 +190,6 @@ private struct HealthCard: View {
     }
 
     // MARK: Оценка и строка под заголовком
-
-    /// «прошлые: 142 · 142 мм · стоял 15 мин» — два предыдущих пуска и стоянка перед последним.
-    private var startCaption: String {
-        let h = model.oilStartHistory
-        var parts: [String] = []
-        let prev = h.dropLast().suffix(2).reversed().map { "\($0.levelMM)" }
-        parts.append(prev.isEmpty ? String(localized: "первый замер")
-                                  : String(localized: "прошлые: \(prev.joined(separator: " · ")) мм"))
-        if let m = h.last?.standingMin {
-            parts.append(m >= 60 ? String(localized: "стоял \(m / 60) ч \(m % 60) мин") : String(localized: "стоял \(m) мин"))
-        }
-        return parts.joined(separator: " · ")
-    }
 
     /// Норма высоты осей — медиана прошлых стоянок на стандартной высоте (`HealthHistory.heightBaseline`).
     private var heightBase: (front: Int, rear: Int)? { HealthHistory.heightBaseline(model.suspensionHistory) }
@@ -337,7 +341,7 @@ private struct HealthCard: View {
     @ViewBuilder private var details: some View {
         switch block {
         case .oil:
-            DetailRow("Уровень", model.oilSettled.map { String(localized: "\($0.levelMM) мм") })
+            DetailRow("Уровень сейчас", model.oilSettled.map { String(localized: "\($0.levelMM) мм") })
             DetailRow("Объём", model.oilSettled?.volumeL.map { String(localized: "\(one($0)) л") })
             DetailRow("Замер", model.oilSettled.map { $0.date.formatted(date: .abbreviated, time: .shortened) })
             DetailRow("Обычный объём", model.oilBaselineL.map { String(localized: "\(one($0)) л") })
@@ -353,19 +357,10 @@ private struct HealthCard: View {
                 DetailRow("Машина сократила интервал", String(localized: "на \(cut.formatted()) км"))
                 Caption(String(localized: "возможно, из-за топлива в масле"))
             }
-            if let last = model.oilStartHistory.last {
-                DetailRow("Уровень при пуске", String(localized: "\(last.levelMM) мм"))
-                Caption(startCaption)
-            }
-            if model.oilHistory.count >= 2 {
-                TrendChart(title: String(localized: "Уровень на горячем двигателе по поездкам, мм"),
-                           values: model.oilHistory.suffix(20).map { Double($0.levelMM) })
-            }
-            if model.oilStartHistory.count >= 5 {
-                TrendChart(title: String(localized: "Уровень при пуске по пускам, мм"),
-                           values: model.oilStartHistory.suffix(20).map { Double($0.levelMM) })
-            }
-            Note("Уровень меряется, когда машина постоит 3 минуты на холостых или после запуска: на ходу масло разносится по двигателю и датчик занижает. Обычный объём — по вашим прошлым замерам; на 0,5 л ниже — расход или течь, выше — возможно, в масло попадает топливо. Уровень при пуске — в первые секунды после пуска, когда всё масло в поддоне (как щуп после стоянки); его рост от пуска к пуску — признак топлива в масле. Замер бывает, если включить зажигание и подождать 10–20 с до пуска.")
+            // Уровень по методике JLR — строка-переход на отдельный экран (спецификация 04.12.2026). Графиков,
+            // пояснения и кнопок в карточке нет; «уровень при пуске» и уровень на горячем пишутся в журнал и историю дальше.
+            Divider()
+            OilJLRLinkRow(last: model.oilJLRHistory.last)
         case .cooling:
             DetailRow("Охлаждающая жидкость", model.coolantC.map { "\(Int($0)) °C" })
             DetailRow("Головка блока", h.headC.map { "\(Int($0)) °C" })
@@ -467,8 +462,43 @@ private struct DetailRowText: View {
     }
 }
 
+/// Строка-переход «Уровень по методике JLR» внизу карточки «Масло» (вариант владельца 04.12.2026): название — синяя
+/// подчёркнутая ссылка, справа последний замер (мм и литры одним шрифтом) и синяя стрелка в кружке; нажимается вся строка.
+private struct OilJLRLinkRow: View {
+    let last: OilJLRSample?
+    var body: some View {
+        NavigationLink(value: HealthRoute.oilJLR) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(alignment: .firstTextBaseline) {
+                        Text("Уровень по методике JLR")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.accentColor)
+                            .underline()
+                        Spacer(minLength: 8)
+                        Text(last.map(OilJLRText.value) ?? "—")
+                            .font(.subheadline.weight(.semibold))
+                            .monospacedDigit()
+                            .foregroundStyle(.primary)
+                    }
+                    if let last { Caption(OilJLRText.caption(last, odometer: false)) }
+                }
+                Image(systemName: "chevron.right")
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Color.accentColor)
+                    .frame(width: 30, height: 30)
+                    .background(Circle().fill(Color.accentColor.opacity(0.12)))
+                    .accessibilityHidden(true)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityHint(Text("Открыть экран замера уровня масла по методике JLR"))
+    }
+}
+
 /// Мелкая серая подпись под строкой подробностей.
-private struct Caption: View {
+struct Caption: View {
     let text: String
     init(_ text: String) { self.text = text }
     var body: some View {
@@ -550,31 +580,6 @@ private struct CylinderBar: View {
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
                 .frame(width: 48, alignment: .trailing)
-        }
-    }
-}
-
-/// Мини-график — как график сажи на главном экране.
-private struct TrendChart: View {
-    let title: String
-    let values: [Double]
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
-            let lo = (values.min() ?? 0) - 2, hi = (values.max() ?? 1) + 2
-            Chart(Array(values.enumerated()), id: \.offset) { i, v in
-                LineMark(x: .value("", i), y: .value("", v))
-                    .foregroundStyle(Color.accentColor)
-                    .lineStyle(StrokeStyle(lineWidth: 2.2, lineCap: .round))
-                PointMark(x: .value("", i), y: .value("", v))
-                    .foregroundStyle(Color.accentColor)
-                    .symbolSize(14)
-            }
-            .chartXAxis(.hidden)
-            .chartYAxis { AxisMarks(position: .trailing, values: .automatic(desiredCount: 3)) }
-            .chartYScale(domain: lo...hi)
-            .frame(height: 60)
         }
     }
 }

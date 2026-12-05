@@ -59,7 +59,11 @@ public struct RegenReport: Equatable, Sendable {
 public struct SootReading: Equatable, Sendable {
     public let raw: [UInt8]
 
-    public init(raw: [UInt8]) { self.raw = raw }
+    /// Граммы по встроенной формуле `gramsFormula`.
+    public init(raw: [UInt8]) { self.raw = raw; grams = Self.gramsFormula?(raw) }
+
+    /// Граммы посчитаны профилем машины (с 1.0 (10)); сырые байты — для журнала и экрана.
+    public init(raw: [UInt8], grams: Double?) { self.raw = raw; self.grams = grams }
 
     public var hex: String { raw.map { String(format: "%02X", $0) }.joined() }
 
@@ -84,7 +88,7 @@ public struct SootReading: Equatable, Sendable {
     }
     public static let gramsFormulaVerified = true
 
-    public var grams: Double? { Self.gramsFormula?(raw) }
+    public let grams: Double?
 }
 
 // MARK: - Конечный автомат регенерации

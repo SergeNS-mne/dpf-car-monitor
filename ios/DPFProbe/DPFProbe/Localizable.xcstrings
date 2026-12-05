@@ -7769,22 +7769,6 @@
         }
       }
     },
-    "Только при начале и окончании активной регенерации. Голос и сигнал идут на громкости мультимедиа (как навигатор), звучат и в беззвучном режиме; навигатор и музыка на это время приглушаются. Плашка в Dynamic Island разворачивается со звуком, когда мониторинг включён." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Only when active regeneration starts and ends. Voice and tone play at media volume (like navigation) and sound even in silent mode; navigation and music are lowered meanwhile. The Dynamic Island Live Activity expands with a sound while monitoring is on."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Только при начале и окончании активной регенерации. Голос и сигнал идут на громкости мультимедиа (как навигатор), звучат и в беззвучном режиме; навигатор и музыка на это время приглушаются. Плашка в Dynamic Island разворачивается со звуком, когда мониторинг включён."
-          }
-        }
-      }
-    },
     "Только чтение: 01xx, 09xx, 22xxxx, ATSH и информационные AT-команды. Остальное приложение не отправит." : {
       "localizations" : {
         "en" : {
@@ -8375,6 +8359,7 @@
       }
     },
     "Уровень" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -9066,6 +9051,7 @@
       }
     },
     "Уровень на горячем двигателе по поездкам, мм" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10794,6 +10780,7 @@
       }
     },
     "первый замер" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10810,6 +10797,7 @@
       }
     },
     "прошлые: %@ мм" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10858,6 +10846,7 @@
       }
     },
     "Уровень меряется, когда машина постоит 3 минуты на холостых или после запуска: на ходу масло разносится по двигателю и датчик занижает. Обычный объём — по вашим прошлым замерам; на 0,5 л ниже — расход или течь, выше — возможно, в масло попадает топливо. Уровень при пуске — в первые секунды после пуска, когда всё масло в поддоне (как щуп после стоянки); его рост от пуска к пуску — признак топлива в масле. Замер бывает, если включить зажигание и подождать 10–20 с до пуска." : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10874,6 +10863,7 @@
       }
     },
     "Уровень при пуске" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10890,6 +10880,7 @@
       }
     },
     "Уровень при пуске по пускам, мм" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -11622,6 +11613,442 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Нет связи с машиной"
+          }
+        }
+      }
+    },
+    "%@ назад" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ago"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ назад"
+          }
+        }
+      }
+    },
+    "%lld мм · %@ л" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld mm · %@ L"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld мм · %@ л"
+          }
+        }
+      }
+    },
+    "График уровня масла по методике JLR" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oil level chart, JLR method"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "График уровня масла по методике JLR"
+          }
+        }
+      }
+    },
+    "заглушен %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "off %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "заглушен %@"
+          }
+        }
+      }
+    },
+    "Зажигание включено" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ignition on"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Зажигание включено"
+          }
+        }
+      }
+    },
+    "Замеров ещё нет" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No readings yet"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замеров ещё нет"
+          }
+        }
+      }
+    },
+    "Масло по JLR" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oil, JLR method"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Масло по JLR"
+          }
+        }
+      }
+    },
+    "Нужна связь с машиной" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Needs a connection to the car"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нужна связь с машиной"
+          }
+        }
+      }
+    },
+    "Открыть экран замера уровня масла по методике JLR" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Opens the JLR oil level screen"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть экран замера уровня масла по методике JLR"
+          }
+        }
+      }
+    },
+    "Последний замер" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last reading"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последний замер"
+          }
+        }
+      }
+    },
+    "Температура масла" : {
+      "extractionState" : "stale",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Oil temperature"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Температура масла"
+          }
+        }
+      }
+    },
+    "Уровень по методике JLR" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level, JLR method"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уровень по методике JLR"
+          }
+        }
+      }
+    },
+    "Уровень сейчас" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level now"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уровень сейчас"
+          }
+        }
+      }
+    },
+    "Уровень, мм · под точками — масло, °C" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Level, mm · below points: oil, °C"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уровень, мм · под точками — масло, °C"
+          }
+        }
+      }
+    },
+    "Журнал замеров" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readings log"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Журнал замеров"
+          }
+        }
+      }
+    },
+    "заглушен ≈%@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "off ≈%@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "заглушен ≈%@"
+          }
+        }
+      }
+    },
+    "Замер делается сам: включите зажигание без пуска на ровном месте, когда машина простояла %lld минут или больше." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Readings are taken automatically: switch the ignition on without starting the engine, on level ground, after the car has stood for %lld minutes or more."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замер делается сам: включите зажигание без пуска на ровном месте, когда машина простояла %lld минут или больше."
+          }
+        }
+      }
+    },
+    "Замер получится, только если адаптер проснётся на зажигании: утром после ночи он иногда просыпается только при пуске." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This works only if the adapter wakes up with the ignition: after a night it sometimes wakes up only when the engine starts."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Замер получится, только если адаптер проснётся на зажигании: утром после ночи он иногда просыпается только при пуске."
+          }
+        }
+      }
+    },
+    "Назад" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Back"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Назад"
+          }
+        }
+      }
+    },
+    "Последние замеры" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recent readings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последние замеры"
+          }
+        }
+      }
+    },
+    "Посмотреть весь журнал" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "View full log"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Посмотреть весь журнал"
+          }
+        }
+      }
+    },
+    "Мультимедиа" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Media"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Мультимедиа"
+          }
+        }
+      }
+    },
+    "Громкая связь" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hands-free"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Громкая связь"
+          }
+        }
+      }
+    },
+    "Канал звука" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound channel"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Канал звука"
+          }
+        }
+      }
+    },
+    "Нет доступа к микрофону: громкая связь может не включиться. Приложение ничего не записывает — iOS открывает канал звонка только с микрофоном." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No microphone access: hands-free may not turn on. The app records nothing — iOS opens the call channel only together with the microphone."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет доступа к микрофону: громкая связь может не включиться. Приложение ничего не записывает — iOS открывает канал звонка только с микрофоном."
+          }
+        }
+      }
+    },
+    "Открыть настройки приложения" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open app settings"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть настройки приложения"
+          }
+        }
+      }
+    },
+    "Только при начале и окончании активной регенерации. «Мультимедиа» — звук как у навигатора, на громкости мультимедиа: в машине слышно, когда играет звук с телефона. «Громкая связь» — звук как при звонке: машина приглушает любой источник, в том числе радио; звук чуть глуше и начинается через 1–2 секунды. Звучит и в беззвучном режиме; навигатор и музыка на это время приглушаются. Плашка в Dynamic Island разворачивается со звуком, когда мониторинг включён." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only when an active regeneration starts and ends. Media: sound like navigation prompts, at media volume; in the car you hear it when the phone's audio is playing. Hands-free: sound like a phone call; the car mutes any source, including the radio; the sound is a little duller and starts after 1–2 seconds. It plays even in silent mode; navigation and music are lowered meanwhile. The Dynamic Island Live Activity expands with a sound while monitoring is on."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Только при начале и окончании активной регенерации. «Мультимедиа» — звук как у навигатора, на громкости мультимедиа: в машине слышно, когда играет звук с телефона. «Громкая связь» — звук как при звонке: машина приглушает любой источник, в том числе радио; звук чуть глуше и начинается через 1–2 секунды. Звучит и в беззвучном режиме; навигатор и музыка на это время приглушаются. Плашка в Dynamic Island разворачивается со звуком, когда мониторинг включён."
           }
         }
       }

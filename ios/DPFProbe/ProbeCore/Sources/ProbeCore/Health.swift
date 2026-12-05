@@ -469,6 +469,18 @@ public enum OilStartLevel {
         guard engineOffSeenBeforeStart, let r = engineRunS else { return false }
         return r >= 0 && r <= maxRunSeconds
     }
+
+    /// Новая запись «уровень при пуске» не раньше чем через столько после прошлой: 03.12.2026 в 13:48 за 4 с записалось
+    /// два замера (второй — «стоял 0 мин»), обороты на миг упали ниже 50 — это один пуск.
+    public static let minGapSeconds: TimeInterval = 60
+
+    /// Записывать ли замер при пуске: 0 — блок только проснулся, а не уровень (03.12.2026 15:55, вместе с `015C` = 00);
+    /// и не больше одного раза за пуск.
+    public static func shouldRecord(levelMM: Int, lastRecordAt: Date?, now: Date) -> Bool {
+        guard levelMM > 0 else { return false }
+        if let last = lastRecordAt, now.timeIntervalSince(last) < minGapSeconds { return false }
+        return true
+    }
 }
 
 /// Чтение байпаса на прогретом двигателе: команда блока (открыт / закрыт) и температура газов EGR.

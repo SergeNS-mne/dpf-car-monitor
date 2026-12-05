@@ -1612,6 +1612,23 @@ struct SettingsView: View {
                 .onChange(of: model.alertTone) { _, _ in model.previewTone() }
                 Button("Прослушать звук") { model.previewTone() }
             }
+            if model.alertMode != .off {
+                Picker("Канал звука", selection: $model.alertChannel) {
+                    ForEach(AlertChannel.allCases) { Text($0.title).tag($0) }
+                }
+                if model.alertChannel == .handsFree && model.microphoneDenied {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("Нет доступа к микрофону: громкая связь может не включиться. Приложение ничего не записывает — iOS открывает канал звонка только с микрофоном.")
+                            .font(.footnote)
+                            .foregroundStyle(.orange)
+                        Button("Открыть настройки приложения") {
+                            if let url = URL(string: UIApplication.openSettingsURLString) {
+                                UIApplication.shared.open(url)
+                            }
+                        }
+                    }
+                }
+            }
             if model.notificationsAllowed == false {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("Уведомления запрещены: звуковой сигнал и баннеры не будут работать.")
@@ -1628,7 +1645,7 @@ struct SettingsView: View {
         } header: {
             Text("Оповещение о регенерации")
         } footer: {
-            Text("Только при начале и окончании активной регенерации. Голос и сигнал идут на громкости мультимедиа (как навигатор), звучат и в беззвучном режиме; навигатор и музыка на это время приглушаются. Плашка в Dynamic Island разворачивается со звуком, когда мониторинг включён.")
+            Text("Только при начале и окончании активной регенерации. «Мультимедиа» — звук как у навигатора, на громкости мультимедиа: в машине слышно, когда играет звук с телефона. «Громкая связь» — звук как при звонке: машина приглушает любой источник, в том числе радио; звук чуть глуше и начинается через 1–2 секунды. Звучит и в беззвучном режиме; навигатор и музыка на это время приглушаются. Плашка в Dynamic Island разворачивается со звуком, когда мониторинг включён.")
         }
     }
 }
@@ -1739,7 +1756,7 @@ struct DiagnosticsView: View {
                     ForEach(model.commandProblems, id: \.self) { p in
                         Text(p).foregroundStyle(.red).font(.footnote)
                     }
-                    Button("Вернуть команды по умолчанию") { model.commandsText = ProbeModel.defaultCommands }
+                    Button("Вернуть команды по умолчанию") { model.commandsText = ProbeModel.defaultPollText }
                         .disabled(model.running)
                 } header: {
                     Text("Команды опроса")
