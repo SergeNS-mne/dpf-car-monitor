@@ -544,6 +544,7 @@ final class ProbeModel: ObservableObject {
         loadKnownAdapters()
         loadReports()
         backfillSootCycleIfNeeded()
+        backfillSootTripIfNeeded()
         loadDemoDiagnosticsIfRequested()
         validateCommands()
     }
@@ -635,6 +636,38 @@ final class ProbeModel: ObservableObject {
     }
 
     static let sootCycleBackfillKey = "sootCycleBackfilled"
+    static let sootTripBackfillKey = "sootTripBackfilled"
+
+    /// Один раз после обновления до сборки 15: файла с графиком ещё нет (до сборки 14 график жил только в памяти) —
+    /// последняя поездка берётся из журналов на телефоне (`soot_g`), чтобы график был на экране сразу (06.12.2026).
+    private func backfillSootTripIfNeeded() {
+        guard !demo, !UserDefaults.standard.bool(forKey: Self.sootTripBackfillKey) else { return }
+        let step = Self.sootHistoryStep, maxPoints = Self.sootHistoryMaxPoints
+        Task.detached(priority: .utility) {
+            var files: [[SootTrip.Point]] = []
+            for url in EventLog.allFiles().prefix(12) {   // от новых к старым; последней поездке хватает последних файлов
+                guard let d = try? Data(contentsOf: url),
+                      let data = url.pathExtension == "gz" ? Gzip.decompress(d) : d else { continue }
+                let pts = SootTrip.points(lines: SootByKm.relevantLines(data))
+                files.append(pts)
+                // Этот файл уже не склеился с поездкой — дальше только старые поездки.
+                if let last = pts.last, let start = SootTrip.lastTrip(newestFirst: files).first, last.date < start.date { break }
+            }
+            let trip = SootTrip.thin(SootTrip.lastTrip(newestFirst: files), step: step, maxPoints: maxPoints)
+            await MainActor.run {
+                UserDefaults.standard.set(true, forKey: Self.sootTripBackfillKey)
+                // Пока читали журналы, могла начаться поездка — её точки важнее.
+                guard self.sootHistory.isEmpty, !self.demo, trip.count >= 2 else {
+                    self.log.write("soot_trip_backfill", ["points": trip.count, "used": false])
+                    return
+                }
+                self.sootHistory = trip.map { SootPoint(date: $0.date, grams: $0.grams) }
+                self.saveSootHistory(force: true)
+                self.log.write("soot_trip_backfill", ["points": trip.count, "used": true,
+                                                      "from": trip.first.map { ISO8601DateFormatter().string(from: $0.date) } ?? ""])
+            }
+        }
+    }
 
     /// Один раз после обновления: начало текущего цикла — из журналов на телефоне (в фоне, дальше — только своё).
     private func backfillSootCycleIfNeeded() {
