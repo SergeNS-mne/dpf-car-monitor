@@ -38,6 +38,13 @@ public struct TripAccumulator: Sendable {
     /// Двигатель работает (последние обороты от 50): температуры масла и ОЖ в диапазон поездки — только тогда.
     /// 24.11.2026 при включённом зажигании до пуска блок ответил на `015C` нулём — «масло −40 °C» в итогах поездки.
     private var engineRunning = false
+    /// Для «Что копит сажу»: последние скорость и температура выхлопа у первого датчика, время по опросу.
+    private var curSpeed: Double?
+    private var curEGT: Double?
+    private var lastWorkMono: Double?
+    private var runSeconds = 0.0
+    private var idleSeconds = 0.0
+    private var hotSeconds = 0.0
 
     public init() {}
 
@@ -69,6 +76,16 @@ public struct TripAccumulator: Sendable {
                 if !frozen { lastSoot = g }
             }
             if let r = num(j["rpm"]) { engineRunning = r >= EngineStopDetector.stoppedBelowRPM }
+            if let v = num(j["speed_kmh"]) { curSpeed = v }
+            if let e = j["egt_c"] as? [String: Any], let v = num(e[TripCompare.exhaustSensor]) { curEGT = v }
+            // Участок до активной регенерации: секунды между соседними ответами (не дольше 10 с — иначе обрыв).
+            if !frozen, engineRunning, let p = lastWorkMono, mono > p, mono - p <= 10 {
+                let dt = mono - p
+                runSeconds += dt
+                if curSpeed == 0 { idleSeconds += dt }
+                if let t = curEGT, t >= TripCompare.hotExhaustC { hotSeconds += dt }
+            }
+            lastWorkMono = mono
             // −40 °C (A = 0) — «нет значения» у блока при пуске (старые журналы писали его как температуру).
             if let v = num(j["oil_c"]), engineRunning, v > -40 {
                 if s.oilStartC == nil { s.oilStartC = v }
@@ -123,6 +140,7 @@ public struct TripAccumulator: Sendable {
         if let pollStart { r.start = pollStart }
         if let pollEnd { r.end = pollEnd }
         r.passiveMinutes = Int((passiveSeconds / 60).rounded())
+        if r.polls > 0 { r.runSeconds = runSeconds; r.idleSeconds = idleSeconds; r.hotExhaustSeconds = hotSeconds }
         if !frozen {
             r.accumKm = r.polls > 0 ? r.distanceKm : nil
             r.accumMin = r.polls > 0 ? r.durationSeconds / 60 : nil
@@ -166,6 +184,9 @@ extension TripSummary {
         accumKm = num(j["soot_accum_km"])
         accumSootG = num(j["soot_accum_g"])
         accumMin = num(j["soot_accum_min"])
+        runSeconds = num(j["run_s"])
+        idleSeconds = num(j["idle_s"])
+        hotExhaustSeconds = num(j["hot_exhaust_s"])
         emulator = (j["emulator"] as? Bool) ?? false
     }
 }
@@ -193,6 +214,10 @@ public struct TripRecord: Codable, Equatable, Sendable, Identifiable {
     public var accumKm: Double?
     public var accumSootG: Double?
     public var accumMin: Double?
+    /// Минуты на участке до активной регенерации: работа двигателя, из них на месте и с горячим выхлопом (с 06.12.2026).
+    public var runMin: Double?
+    public var idleMin: Double?
+    public var hotExhaustMin: Double?
 
     public init?(id: String, summary s: TripSummary) {
         guard s.hasDriving, !s.emulator, let a = Self.date(s.start), let b = Self.date(s.end) else { return nil }
@@ -215,6 +240,9 @@ public struct TripRecord: Codable, Equatable, Sendable, Identifiable {
         accumKm = s.accumKm
         accumSootG = s.accumSootG
         accumMin = s.accumMin
+        runMin = s.runSeconds.map { $0 / 60 }
+        idleMin = s.idleSeconds.map { $0 / 60 }
+        hotExhaustMin = s.hotExhaustSeconds.map { $0 / 60 }
     }
 
     /// В списке не показываем «поездки» без езды: подключение на минуту дома, проверка адаптера.
@@ -235,18 +263,35 @@ public struct TripRecord: Codable, Equatable, Sendable, Identifiable {
     }
 }
 
-// MARK: - «Что копит сажу»: сравнение групп поездок
+// MARK: - «Что копит сажу»: факторы по своим поездкам (переделано 06.12.2026, решение владельца)
+//
+// Масло при пуске убрано: по 40 поездкам 20.11–06.12 на сажу не влияет (холодный и прогретый пуск — по 0,9 г в час),
+// источников, где оно названо фактором, нет. Главный фактор — температура выхлопа: приложение само считает по своим
+// поездкам, сколько сажи копится за час при холодном выхлопе и сколько выгорает при горячем, и пересчитывает это
+// после каждой поездки. Ниже — средняя скорость и холостой ход: по ним понятнее, как ездить.
 
 public enum TripCompare {
-    /// Граница «быстрой» поездки по средней скорости. Источник: JLR «Diesel Particulate Filter — System Operation»
-    /// (TOPIx, L494): регенерация идёт при 60–120 км/ч, «возможна и при меньшей скорости, но дольше — при средней 48 км/ч (30 mph)».
+    /// Граница скорости из JLR «Diesel Particulate Filter — System Operation» (TOPIx, L494): регенерация идёт при
+    /// 60–120 км/ч, «возможна и при меньшей скорости, но дольше — при средней 48 км/ч (30 mph)».
     public static let briskAvgKmh: Double = 48
-    /// Холодный запуск — масло ниже границы «прогрето» главного экрана (`FluidNorms`, масло от 70 °C).
-    public static var warmOilC: Double { FluidNorms.bands(.oil).warmFrom }
+    /// Группы по средней скорости, км/ч: нижняя граница каждой группы.
+    public static let speedEdges: [Double] = [0, 20, briskAvgKmh, 60]
+    /// Группы по доле холостого хода (время на месте с работающим двигателем).
+    public static let idleEdges: [Double] = [0, 0.15, 0.30]
+    /// Датчик температуры выхлопа `0178` — первый, ближе к двигателю (какой стоит прямо перед фильтром, не проверено).
+    public static let exhaustSensor = "1"
+    /// Горячий выхлоп — от 350 °C у первого датчика. Источники: JLR L494 (Exhaust System, «passive regeneration occurs
+    /// when the DPF temperature exceeds 250°C», при высокой нагрузке и скорости); по своим 40 поездкам 20.11–06.12.2026
+    /// у первого датчика с порогом 350 °C модель «холодно — копится, горячо — выгорает» объясняет 72 % разницы между
+    /// поездками (250 °C — 58 %, 300 °C — 66 %; выше 350 °C горячих часов слишком мало для надёжной оценки).
+    public static let hotExhaustC: Double = 350
     /// Поездка с активной регенерацией идёт в сравнение, только если до прожига ехали не меньше 10 мин.
     public static let minAccumMinutesBeforeActive: Double = 10
     /// Группа меньше 1 км — сажа на 100 км не считается (одна стоянка на холостых дала бы бесконечность).
     public static let minGroupKm: Double = 1
+    /// Скорости по температуре выхлопа — от стольких поездок и не меньше часа холодного и горячего выхлопа.
+    public static let minTripsForRates = 10
+    public static let minHoursForRates: Double = 1
 
     public struct Group: Equatable, Sendable {
         public var trips = 0
@@ -258,11 +303,22 @@ public enum TripCompare {
         mutating func add(km k: Double, soot g: Double) { trips += 1; km += k; sootG += g }
     }
 
+    /// Сажа за час при холодном и горячем выхлопе: подбор по поездкам (наименьшие квадраты без свободного члена):
+    /// сажа поездки ≈ холодно × часы холодного выхлопа + горячо × часы горячего.
+    public struct ExhaustRates: Equatable, Sendable {
+        public var coolGramsPerHour: Double
+        public var hotGramsPerHour: Double
+        public var coolHours: Double
+        public var hotHours: Double
+        public var trips: Int
+    }
+
     public struct Result: Equatable, Sendable {
-        public var brisk = Group()
-        public var slow = Group()
-        public var coldStart = Group()
-        public var warmStart = Group()
+        /// По средней скорости — группы по `speedEdges`.
+        public var bySpeed: [Group] = Array(repeating: Group(), count: speedEdges.count)
+        /// По доле холостого хода — группы по `idleEdges`.
+        public var byIdle: [Group] = Array(repeating: Group(), count: idleEdges.count)
+        public var exhaust: ExhaustRates?
         public var trips = 0
         public var km = 0.0
         public var from: Date?
@@ -277,8 +333,11 @@ public enum TripCompare {
         return (km, g, km / (m / 60))
     }
 
+    static func bin(_ v: Double, _ edges: [Double]) -> Int { edges.lastIndex(where: { v >= $0 }) ?? 0 }
+
     public static func compare(_ trips: [TripRecord]) -> Result {
         var r = Result()
+        var fit: [(cool: Double, hot: Double, soot: Double)] = []
         for t in trips where t.isListed {
             if t.activeRegen { r.activeRegens += 1 }
             guard let p = part(t) else { continue }
@@ -286,12 +345,26 @@ public enum TripCompare {
             r.km += p.km
             r.from = min(r.from ?? t.start, t.start)
             r.to = max(r.to ?? t.end, t.end)
-            if p.avg >= briskAvgKmh { r.brisk.add(km: p.km, soot: p.soot) } else { r.slow.add(km: p.km, soot: p.soot) }
-            if let o = t.oilStartC {
-                if o < warmOilC { r.coldStart.add(km: p.km, soot: p.soot) } else { r.warmStart.add(km: p.km, soot: p.soot) }
+            r.bySpeed[bin(p.avg, speedEdges)].add(km: p.km, soot: p.soot)
+            if let run = t.runMin, run > 0, let idle = t.idleMin {
+                r.byIdle[bin(idle / run, idleEdges)].add(km: p.km, soot: p.soot)
+                if let hot = t.hotExhaustMin { fit.append((max(run - hot, 0) / 60, min(hot, run) / 60, p.soot)) }
             }
         }
+        r.exhaust = rates(fit)
         return r
+    }
+
+    static func rates(_ fit: [(cool: Double, hot: Double, soot: Double)]) -> ExhaustRates? {
+        let cool = fit.reduce(0) { $0 + $1.cool }, hot = fit.reduce(0) { $0 + $1.hot }
+        guard fit.count >= minTripsForRates, cool >= minHoursForRates, hot >= minHoursForRates else { return nil }
+        let a11 = fit.reduce(0) { $0 + $1.cool * $1.cool }, a12 = fit.reduce(0) { $0 + $1.cool * $1.hot }
+        let a22 = fit.reduce(0) { $0 + $1.hot * $1.hot }
+        let b1 = fit.reduce(0) { $0 + $1.cool * $1.soot }, b2 = fit.reduce(0) { $0 + $1.hot * $1.soot }
+        let det = a11 * a22 - a12 * a12
+        guard abs(det) > 1e-9 else { return nil }
+        return ExhaustRates(coolGramsPerHour: (b1 * a22 - b2 * a12) / det, hotGramsPerHour: (a11 * b2 - a12 * b1) / det,
+                            coolHours: cool, hotHours: hot, trips: fit.count)
     }
 }
 
@@ -386,7 +459,8 @@ public enum TripStore {
         /// 2 — 22.11.2026: сеансы с эмулятором на Mac не считаются поездками (список пересобирается).
         /// 3 — 24.11.2026: температуры только при работающем двигателе (список пересобирается).
         /// 4 — 25.11.2026: −40 °C в первые секунды после пуска — не температура (список пересобирается).
-        public static let currentVersion = 4
+        /// 5 — 06.12.2026: время холостого хода и горячего выхлопа для «Что копит сажу» (список пересобирается).
+        public static let currentVersion = 5
         public var version = currentVersion
         public var trips: [TripRecord] = []
         /// Журналы без езды — чтобы не перечитывать их при каждом запуске.

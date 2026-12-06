@@ -119,13 +119,13 @@ final class TripsTests: XCTestCase {
                      record("d", km: 15.3, minutes: 119, soot: 1.63, oilStart: 4)]
         let r = TripCompare.compare(trips)
         XCTAssertEqual(r.trips, 4)
-        XCTAssertEqual(r.brisk.trips, 2)
-        XCTAssertEqual(r.brisk.per100km!, -1.08, accuracy: 0.01)
-        XCTAssertEqual(r.slow.per100km!, 9.93, accuracy: 0.01)
-        XCTAssertEqual(r.coldStart.trips, 4)
-        XCTAssertEqual(r.coldStart.per100km!, 1.38, accuracy: 0.01)
-        XCTAssertEqual(r.warmStart.trips, 0)
-        XCTAssertNil(r.warmStart.per100km)
+        // Средняя: a 75,5 (от 60), b 58,9 (48–60), c 9,5 и d 7,7 км/ч (до 20).
+        XCTAssertEqual(r.bySpeed[0].trips, 2)
+        XCTAssertEqual(r.bySpeed[0].per100km!, 9.93, accuracy: 0.01)
+        XCTAssertEqual(r.bySpeed[2].trips, 1)
+        XCTAssertEqual(r.bySpeed[3].trips, 1)
+        XCTAssertNil(r.bySpeed[1].per100km)
+        XCTAssertNil(r.exhaust, "без времени горячего выхлопа скорости по выхлопу не считаются")
     }
 
     func testCompareSkipsShortPartBeforeActiveAndTinyGroups() {
@@ -133,7 +133,52 @@ final class TripsTests: XCTestCase {
                                      record("b", km: 0.5, minutes: 20, soot: 0.3, oilStart: 80)])
         XCTAssertEqual(r.activeRegens, 1)
         XCTAssertEqual(r.trips, 1)
-        XCTAssertNil(r.slow.per100km, "меньше 1 км — сажа на 100 км не считается")
+        XCTAssertNil(r.bySpeed[0].per100km, "меньше 1 км — сажа на 100 км не считается")
+    }
+
+    /// Холостой ход и скорости по выхлопу: сажа задана точно как 0,9 г/ч при холодном и −2,9 г/ч при горячем.
+    func testIdleGroupsAndExhaustRates() {
+        var trips: [TripRecord] = []
+        for i in 0..<12 {
+            let run = Double(20 + i * 5), hot = i.isMultiple(of: 2) ? run * 0.6 : run * 0.05
+            let soot = 0.9 * (run - hot) / 60 - 2.9 * hot / 60
+            var t = record("t\(i)", km: run * (i.isMultiple(of: 2) ? 1.1 : 0.2), minutes: run, soot: soot, oilStart: 50)
+            t.runMin = run; t.hotExhaustMin = hot; t.idleMin = i.isMultiple(of: 2) ? run * 0.05 : run * 0.5
+            trips.append(t)
+        }
+        let r = TripCompare.compare(trips)
+        let e = try! XCTUnwrap(r.exhaust)
+        XCTAssertEqual(e.coolGramsPerHour, 0.9, accuracy: 1e-6)
+        XCTAssertEqual(e.hotGramsPerHour, -2.9, accuracy: 1e-6)
+        XCTAssertEqual(e.trips, 12)
+        XCTAssertEqual(r.byIdle[0].trips, 6)
+        XCTAssertEqual(r.byIdle[2].trips, 6)
+        XCTAssertLessThan(r.byIdle[0].per100km!, 0)
+        XCTAssertGreaterThan(r.byIdle[2].per100km!, 0)
+        // Меньше 10 поездок — не считается.
+        XCTAssertNil(TripCompare.compare(Array(trips.prefix(9))).exhaust)
+    }
+
+    /// Сводка копит время работы, холостого хода и горячего выхлопа (первый датчик от 350 °C), до активной регенерации.
+    func testAccumulatorIdleAndHotExhaust() {
+        var acc = TripAccumulator()
+        func poll(_ mono: Double, _ extra: [String: Any]) {
+            acc.add(["event": "poll", "mono": mono, "ts": "2026-12-06T10:00:00.000+03:00"].merging(extra) { a, _ in a })
+        }
+        poll(0, ["rpm": 800.0])
+        poll(2, ["speed_kmh": 0.0])               // 2 с: на месте
+        poll(4, ["egt_c": ["1": 360.0, "3": 300.0]]) // 2 с: на месте, уже горячий
+        poll(6, ["speed_kmh": 50.0])              // 2 с: едем, горячий
+        poll(30, ["rpm": 900.0])                  // перерыв 24 с — не считается
+        poll(32, ["regen_confirmed": "active"])   // 2 с: едем, горячий; дальше прожиг — не считается
+        poll(34, ["speed_kmh": 0.0])
+        let s = acc.summary
+        XCTAssertEqual(s.runSeconds, 8)
+        XCTAssertEqual(s.idleSeconds, 2 + 2 - 0, "на месте — пока последняя скорость 0")
+        XCTAssertEqual(s.hotExhaustSeconds, 6)
+        let line = s.jsonLine
+        XCTAssertEqual(line["hot_exhaust_s"] as? Double, 6)
+        XCTAssertEqual(TripSummary(summaryLine: line)?.idleSeconds, 4)
     }
 
     func testSeriesBucketsBandsAndSegments() {

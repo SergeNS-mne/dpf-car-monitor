@@ -230,6 +230,8 @@ private struct TripRow: View {
 /// Подписи поездки (для списка и экрана поездки).
 enum TripText {
     static func one(_ v: Double) -> String { v.formatted(.number.precision(.fractionLength(1))) }
+    /// «24,8» — часы для «Что копит сажу».
+    static func hours(_ h: Double) -> String { one(h) }
 
     static func signed(_ v: Double) -> String {
         v.formatted(.number.precision(.fractionLength(1)).sign(strategy: .always()))
@@ -537,7 +539,7 @@ private struct TripDetailView: View {
     }
 }
 
-// MARK: - «Что копит сажу»
+// MARK: - «Что копит сажу» (переделан 06.12.2026 по решению владельца; макет `design/soot_factors_mockup.html`)
 
 private struct TripCompareView: View {
     let trips: [TripRecord]
@@ -553,14 +555,16 @@ private struct TripCompareView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
                     .card()
-                GroupCard(title: "По средней скорости", scale: scale(r), rows: [
-                    .init(label: String(localized: "от \(Int(TripCompare.briskAvgKmh)) км/ч"), group: r.brisk),
-                    .init(label: String(localized: "медленнее \(Int(TripCompare.briskAvgKmh)) км/ч"), group: r.slow),
-                ])
-                GroupCard(title: "По маслу при запуске", scale: scale(r), rows: [
-                    .init(label: String(localized: "холодное, ниже \(Int(TripCompare.warmOilC)) °C"), group: r.coldStart),
-                    .init(label: String(localized: "прогретое, от \(Int(TripCompare.warmOilC)) °C"), group: r.warmStart),
-                ])
+                if let e = r.exhaust {
+                    let hot = Int(TripCompare.hotExhaustC)
+                    FactorCard(title: "По температуре выхлопа", unit: "г сажи в час", rows: [
+                        .init(label: String(localized: "ниже \(hot) °C · \(TripText.hours(e.coolHours)) ч"), value: e.coolGramsPerHour),
+                        .init(label: String(localized: "от \(hot) °C · \(TripText.hours(e.hotHours)) ч"), value: e.hotGramsPerHour),
+                    ])
+                }
+                FactorCard(title: "По средней скорости", unit: "г сажи на 100 км", rows: speedRows(r))
+                FactorCard(title: "По холостому ходу", unit: "г сажи на 100 км",
+                           subtitle: String(localized: "доля времени на месте с работающим двигателем"), rows: idleRows(r))
                 Text(verbatim: footer(r))
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -578,27 +582,38 @@ private struct TripCompareView: View {
         .navigationBarTitleDisplayMode(.inline)
     }
 
-    /// Один масштаб полосок на весь экран: полоски обеих карточек сравнимы между собой.
-    private func scale(_ r: TripCompare.Result) -> Double {
-        GroupCard.scale(for: [r.brisk, r.slow, r.coldStart, r.warmStart].compactMap(\.per100km))
+    private func groupRow(_ label: String, _ g: TripCompare.Group) -> FactorCard.Row {
+        guard g.trips > 0 else { return .init(label: label, value: nil, empty: String(localized: "нет поездок")) }
+        let full = label + " · " + String(localized: "поездок: \(g.trips) · \(Int(g.km.rounded())) км")
+        return .init(label: full, value: g.per100km, empty: String(localized: "мало км"))
     }
 
-    private func sentence(_ who: String, _ g: TripCompare.Group) -> String? {
-        guard let v = g.per100km else { return nil }
-        let amount = TripText.signed(v)
-        return v > 0 ? String(localized: "\(who) сажа копится: \(amount) г на 100 км.")
-                     : String(localized: "\(who) сажа выгорает: \(amount) г на 100 км.")
+    private func speedRows(_ r: TripCompare.Result) -> [FactorCard.Row] {
+        let e = TripCompare.speedEdges.map { Int($0) }
+        return [groupRow(String(localized: "до \(e[1]) км/ч"), r.bySpeed[0]),
+                groupRow(String(localized: "\(e[1])–\(e[2]) км/ч"), r.bySpeed[1]),
+                groupRow(String(localized: "\(e[2])–\(e[3]) км/ч"), r.bySpeed[2]),
+                groupRow(String(localized: "от \(e[3]) км/ч"), r.bySpeed[3])]
     }
 
+    private func idleRows(_ r: TripCompare.Result) -> [FactorCard.Row] {
+        let e = TripCompare.idleEdges.map { Int(($0 * 100).rounded()) }
+        return [groupRow(String(localized: "меньше \(e[1]) % времени"), r.byIdle[0]),
+                groupRow(String(localized: "\(e[1])–\(e[2]) %"), r.byIdle[1]),
+                groupRow(String(localized: "от \(e[2]) %"), r.byIdle[2])]
+    }
+
+    /// «Пока она ниже 350 °C, сажа копится: +0,9 г в час. От 350 °C выгорает: −2,9 г в час.»
     private func conclusion(_ r: TripCompare.Result) -> String {
-        let kmh = Int(TripCompare.briskAvgKmh)
-        let parts = [sentence(String(localized: "В поездках медленнее \(kmh) км/ч"), r.slow),
-                     sentence(String(localized: "При средней от \(kmh) км/ч"), r.brisk)].compactMap { $0 }
-        switch parts.count {
-        case 2: return parts.joined(separator: " ")
-        case 1: return parts[0] + " " + String(localized: "Для сравнения нужны поездки другого типа.")
-        default: return String(localized: "Пока мало поездок для сравнения. Здесь будет видно, в каких поездках сажа копится, а в каких выгорает.")
+        guard let e = r.exhaust else {
+            return String(localized: "Пока мало поездок для расчёта. Здесь будет видно, сколько сажи копится при холодном выхлопе и сколько выгорает при горячем, — по вашим поездкам.")
         }
+        let t = Int(TripCompare.hotExhaustC), kmh = Int(TripCompare.briskAvgKmh)
+        func part(_ v: Double) -> String {
+            let a = TripText.signed(v)
+            return v > 0 ? String(localized: "сажа копится: \(a) г в час") : String(localized: "сажа выгорает: \(a) г в час")
+        }
+        return String(localized: "Главное — температура выхлопа. Пока она ниже \(t) °C, \(part(e.coolGramsPerHour)). От \(t) °C \(part(e.hotGramsPerHour)). Горячий выхлоп — при средней скорости от \(kmh) км/ч; на холостом ходу он остывает.")
     }
 
     private func footer(_ r: TripCompare.Result) -> String {
@@ -606,52 +621,60 @@ private struct TripCompareView: View {
         if let a = r.from, let b = r.to {
             s = String(localized: "\(a.formatted(.dateTime.day().month())) – \(b.formatted(.dateTime.day().month())) · поездок: \(r.trips) · \(Int(r.km.rounded())) км. ")
         }
-        s += String(localized: "Сажа на 100 км — вся сажа группы, делённая на все её километры. Поездки с активной регенерацией считаются до её начала. Выводы надёжнее с 10–15 поездок.")
+        s += String(localized: "Цифры считаются по вашим поездкам и пересчитываются после каждой. Температура выхлопа — у первого датчика, ближе к двигателю. Поездки с активной регенерацией считаются до её начала. Масло при пуске не показываем: на сажу не влияет.")
         return s
     }
 }
 
-private struct GroupCard: View {
+/// Карточка фактора: название крупно (замечание владельца 06.12.2026), справа единица; строки с полосками
+/// «выгорает ← 0 → копится». Масштаб — свой у каждой карточки: единицы разные (г в час, г на 100 км).
+private struct FactorCard: View {
     struct Row: Identifiable {
         var id: String { label }
         let label: String
-        let group: TripCompare.Group
+        let value: Double?
+        var empty: String = ""
     }
     let title: LocalizedStringKey
-    let scale: Double
+    let unit: LocalizedStringKey
+    var subtitle: String? = nil
     let rows: [Row]
 
-    /// Ноль — на 30 % ширины: влево «выгорает», вправо «копится»; масштаб — по самому большому значению на экране.
+    /// Ноль — на 30 % ширины: влево «выгорает», вправо «копится».
     private static let zero: CGFloat = 0.3
 
-    static func scale(for v: [Double]) -> Double {
+    private var scale: Double {
+        let v = rows.compactMap(\.value)
         let neg = v.filter { $0 < 0 }.map(abs).max() ?? 0, pos = v.filter { $0 > 0 }.max() ?? 0
-        return max(neg / zero, pos / (1 - zero), 0.01)
+        return max(neg / Self.zero, pos / (1 - Self.zero), 0.01)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            HStack {
-                Text(title).font(.caption).foregroundStyle(.secondary)
-                Spacer()
-                Text("г сажи на 100 км").font(.caption).foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(title).font(.headline)
+                    Spacer(minLength: 8)
+                    Text(unit).font(.caption).foregroundStyle(.secondary)
+                }
+                if let subtitle { Text(verbatim: subtitle).font(.caption).foregroundStyle(.secondary) }
             }
             ForEach(rows) { row in
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(alignment: .firstTextBaseline) {
-                        Text(verbatim: rowLabel(row)).font(.subheadline)
-                            .foregroundStyle(row.group.per100km == nil ? .secondary : .primary)
+                        Text(verbatim: row.label).font(.subheadline)
+                            .foregroundStyle(row.value == nil ? .secondary : .primary)
                         Spacer(minLength: 6)
-                        if let v = row.group.per100km {
+                        if let v = row.value {
                             Text(verbatim: TripText.signed(v))
                                 .font(.subheadline.weight(.semibold))
                                 .monospacedDigit()
                                 .foregroundStyle(v > 0 ? Color.orange : Color(red: 0.10, green: 0.50, blue: 0.20))
                         } else {
-                            (row.group.trips == 0 ? Text("нет поездок") : Text("мало км")).font(.subheadline).foregroundStyle(.secondary)
+                            Text(verbatim: row.empty).font(.subheadline).foregroundStyle(.secondary)
                         }
                     }
-                    bar(row.group.per100km)
+                    bar(row.value)
                 }
             }
             HStack {
@@ -663,11 +686,6 @@ private struct GroupCard: View {
             .foregroundStyle(.secondary)
         }
         .card()
-    }
-
-    private func rowLabel(_ row: Row) -> String {
-        row.group.trips == 0 ? row.label
-            : row.label + " · " + String(localized: "поездок: \(row.group.trips) · \(Int(row.group.km.rounded())) км")
     }
 
     private func bar(_ v: Double?) -> some View {

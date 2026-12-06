@@ -9755,38 +9755,6 @@
         }
       }
     },
-    "%@ сажа выгорает: %@ г на 100 км." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, soot burns off: %@ g per 100 km."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ сажа выгорает: %@ г на 100 км."
-          }
-        }
-      }
-    },
-    "%@ сажа копится: %@ г на 100 км." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@, soot builds up: %@ g per 100 km."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ сажа копится: %@ г на 100 км."
-          }
-        }
-      }
-    },
     "%lld км/ч" : {
       "localizations" : {
         "en" : {
@@ -9819,22 +9787,6 @@
         }
       }
     },
-    "В поездках медленнее %lld км/ч" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "On trips slower than %lld km/h"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В поездках медленнее %lld км/ч"
-          }
-        }
-      }
-    },
     "выгорает" : {
       "localizations" : {
         "en" : {
@@ -9863,22 +9815,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "г сажи на 100 км"
-          }
-        }
-      }
-    },
-    "Для сравнения нужны поездки другого типа." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Trips of the other kind are needed for a comparison."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Для сравнения нужны поездки другого типа."
           }
         }
       }
@@ -10044,6 +9980,7 @@
       }
     },
     "медленнее %lld км/ч" : {
+      "extractionState" : "stale",
       "localizations" : {
         "en" : {
           "stringUnit" : {
@@ -10155,22 +10092,6 @@
         }
       }
     },
-    "По маслу при запуске" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "By oil temperature at start"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "По маслу при запуске"
-          }
-        }
-      }
-    },
     "По средней скорости" : {
       "localizations" : {
         "en" : {
@@ -10235,38 +10156,6 @@
         }
       }
     },
-    "Пока мало поездок для сравнения. Здесь будет видно, в каких поездках сажа копится, а в каких выгорает." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not enough trips to compare yet. This will show on which trips soot builds up and on which it burns off."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Пока мало поездок для сравнения. Здесь будет видно, в каких поездках сажа копится, а в каких выгорает."
-          }
-        }
-      }
-    },
-    "При средней от %lld км/ч" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "At an average of %lld km/h or more"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "При средней от %lld км/ч"
-          }
-        }
-      }
-    },
     "Пробег" : {
       "localizations" : {
         "en" : {
@@ -10279,22 +10168,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Пробег"
-          }
-        }
-      }
-    },
-    "прогретое, от %lld °C" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "warm, from %lld °C"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "прогретое, от %lld °C"
           }
         }
       }
@@ -10327,22 +10200,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "сажа %@ г"
-          }
-        }
-      }
-    },
-    "Сажа на 100 км — вся сажа группы, делённая на все её километры. Поездки с активной регенерацией считаются до её начала. Выводы надёжнее с 10–15 поездок." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Soot per 100 km is all the soot of a group divided by all its kilometres. Trips with an active regeneration count only up to its start. Conclusions get reliable after 10–15 trips."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сажа на 100 км — вся сажа группы, делённая на все её километры. Поездки с активной регенерацией считаются до её начала. Выводы надёжнее с 10–15 поездок."
           }
         }
       }
@@ -10471,22 +10328,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Участок"
-          }
-        }
-      }
-    },
-    "холодное, ниже %lld °C" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "cold, below %lld °C"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "холодное, ниже %lld °C"
           }
         }
       }
@@ -12049,6 +11890,262 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Только при начале и окончании активной регенерации. «Мультимедиа» — звук как у навигатора, на громкости мультимедиа: в машине слышно, когда играет звук с телефона. «Громкая связь» — звук как при звонке: машина приглушает любой источник, в том числе радио; звук чуть глуше и начинается через 1–2 секунды. Звучит и в беззвучном режиме; навигатор и музыка на это время приглушаются. Плашка в Dynamic Island разворачивается со звуком, когда мониторинг включён."
+          }
+        }
+      }
+    },
+    "%lld–%lld %%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld–%lld %%"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld–%lld %%"
+          }
+        }
+      }
+    },
+    "%lld–%lld км/ч" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld–%lld km/h"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld–%lld км/ч"
+          }
+        }
+      }
+    },
+    "г сажи в час" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "g of soot per hour"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "г сажи в час"
+          }
+        }
+      }
+    },
+    "Главное — температура выхлопа. Пока она ниже %lld °C, %@. От %lld °C %@. Горячий выхлоп — при средней скорости от %lld км/ч; на холостом ходу он остывает." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Exhaust temperature matters most. Below %lld °C, %@. From %lld °C, %@. The exhaust gets hot at an average speed from %lld km/h; at idle it cools down."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Главное — температура выхлопа. Пока она ниже %lld °C, %@. От %lld °C %@. Горячий выхлоп — при средней скорости от %lld км/ч; на холостом ходу он остывает."
+          }
+        }
+      }
+    },
+    "до %lld км/ч" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "up to %lld km/h"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "до %lld км/ч"
+          }
+        }
+      }
+    },
+    "доля времени на месте с работающим двигателем" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "share of time standing with the engine running"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "доля времени на месте с работающим двигателем"
+          }
+        }
+      }
+    },
+    "меньше %lld %% времени" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "under %lld %% of the time"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "меньше %lld %% времени"
+          }
+        }
+      }
+    },
+    "ниже %lld °C · %@ ч" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "below %lld °C · %@ h"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ниже %lld °C · %@ ч"
+          }
+        }
+      }
+    },
+    "от %lld %%" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %lld %%"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "от %lld %%"
+          }
+        }
+      }
+    },
+    "от %lld °C · %@ ч" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "from %lld °C · %@ h"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "от %lld °C · %@ ч"
+          }
+        }
+      }
+    },
+    "По температуре выхлопа" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By exhaust temperature"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По температуре выхлопа"
+          }
+        }
+      }
+    },
+    "По холостому ходу" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "By idling"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По холостому ходу"
+          }
+        }
+      }
+    },
+    "Пока мало поездок для расчёта. Здесь будет видно, сколько сажи копится при холодном выхлопе и сколько выгорает при горячем, — по вашим поездкам." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not enough trips yet. This screen will show, from your own trips, how much soot builds up with a cool exhaust and how much burns off with a hot one."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пока мало поездок для расчёта. Здесь будет видно, сколько сажи копится при холодном выхлопе и сколько выгорает при горячем, — по вашим поездкам."
+          }
+        }
+      }
+    },
+    "сажа выгорает: %@ г в час" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "soot burns off: %@ g per hour"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сажа выгорает: %@ г в час"
+          }
+        }
+      }
+    },
+    "сажа копится: %@ г в час" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "soot builds up: %@ g per hour"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "сажа копится: %@ г в час"
+          }
+        }
+      }
+    },
+    "Цифры считаются по вашим поездкам и пересчитываются после каждой. Температура выхлопа — у первого датчика, ближе к двигателю. Поездки с активной регенерацией считаются до её начала. Масло при пуске не показываем: на сажу не влияет." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Figures are calculated from your trips and updated after each one. Exhaust temperature is taken at the first sensor, nearest the engine. Trips with an active regeneration count up to its start. Oil temperature at start is not shown: it does not affect soot."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Цифры считаются по вашим поездкам и пересчитываются после каждой. Температура выхлопа — у первого датчика, ближе к двигателю. Поездки с активной регенерацией считаются до её начала. Масло при пуске не показываем: на сажу не влияет."
           }
         }
       }

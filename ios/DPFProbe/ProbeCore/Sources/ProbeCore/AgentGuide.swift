@@ -144,7 +144,8 @@ public enum AgentGuide {
             .replacingOccurrences(of: "{{THRESHOLDS}}", with: thresholds())
             .replacingOccurrences(of: "{{OIL_MIN_RUN_S}}", with: String(Int(OilLevelReading.minEngineRunSeconds)))
             .replacingOccurrences(of: "{{TRIP_BRISK_KMH}}", with: String(Int(TripCompare.briskAvgKmh)))
-            .replacingOccurrences(of: "{{TRIP_WARM_OIL_C}}", with: String(Int(TripCompare.warmOilC)))
+            .replacingOccurrences(of: "{{TRIP_HOT_EXHAUST_C}}", with: String(Int(TripCompare.hotExhaustC)))
+            .replacingOccurrences(of: "{{TRIP_MIN_TRIPS_RATES}}", with: String(TripCompare.minTripsForRates))
             .replacingOccurrences(of: "{{TRIP_MIN_BEFORE_ACTIVE}}", with: String(Int(TripCompare.minAccumMinutesBeforeActive)))
             .replacingOccurrences(of: "{{TRIP_MIN_GROUP_KM}}", with: String(Int(TripCompare.minGroupKm)))
     }

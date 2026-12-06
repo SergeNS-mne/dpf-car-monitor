@@ -125,6 +125,11 @@ public struct TripSummary: Equatable, Sendable {
     public var accumKm: Double?
     public var accumSootG: Double?
     public var accumMin: Double?
+    /// «Что копит сажу» (06.12.2026), на том же участке, что `accumSootG`: секунды работы двигателя, из них на месте
+    /// (скорость 0) и с горячим выхлопом (первый датчик `0178` от `TripCompare.hotExhaustC`). nil — нет опроса.
+    public var runSeconds: Double?
+    public var idleSeconds: Double?
+    public var hotExhaustSeconds: Double?
     /// Точная длительность (для средней скорости), секунды опроса от первого до последнего ответа.
     public var durationSeconds: Double = 0
     /// Сеанс с эмулятором адаптера на Mac (проверки дома) — не поездка машины.
@@ -136,7 +141,8 @@ public struct TripSummary: Equatable, Sendable {
     /// 2 — 22.11.2026: диапазоны температур, участок для сравнения, признак эмулятора.
     /// 3 — 24.11.2026: температуры масла и ОЖ — только при работающем двигателе (до пуска блок отвечает «−40 °C»).
     /// 4 — 25.11.2026: −40 °C (A = 0) в первые секунды после пуска не считается температурой.
-    public static let tripFieldsVersion = 4
+    /// 5 — 06.12.2026: время работы двигателя, холостого хода и горячего выхлопа («Что копит сажу»).
+    public static let tripFieldsVersion = 5
 
     /// Средняя скорость: пробег ÷ всё время поездки вместе со стоянками (как бортовой компьютер).
     public var avgSpeedKmh: Double? {
@@ -174,6 +180,9 @@ public struct TripSummary: Equatable, Sendable {
         if let v = accumKm { o["soot_accum_km"] = (v * 100).rounded() / 100 }
         if let v = accumSootG { o["soot_accum_g"] = (v * 1000).rounded() / 1000 }
         if let v = accumMin { o["soot_accum_min"] = r1(v) }
+        if let v = runSeconds { o["run_s"] = v.rounded() }
+        if let v = idleSeconds { o["idle_s"] = v.rounded() }
+        if let v = hotExhaustSeconds { o["hot_exhaust_s"] = v.rounded() }
         o["duration_s"] = durationSeconds.rounded()
         o["trip_fields"] = Self.tripFieldsVersion
         if emulator { o["emulator"] = true }
