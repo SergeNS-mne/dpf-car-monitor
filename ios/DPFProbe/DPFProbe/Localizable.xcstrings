@@ -6235,22 +6235,6 @@
         }
       }
     },
-    "Пробег после регенерации" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Distance since regeneration"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Пробег после регенерации"
-          }
-        }
-      }
-    },
     "проблема" : {
       "extractionState" : "stale",
       "localizations" : {
