@@ -371,7 +371,7 @@ private struct RegenHeroCard: View {
     }
 }
 
-/// Масса сажи: крупное число, изменение и мини-график за текущую поездку; по нажатию — сажа с регенерации по пробегу.
+/// Масса сажи: крупное число, изменение и мини-график за поездку (без связи — за последнюю); по нажатию — сажа с регенерации по пробегу.
 private struct SootCard: View {
     @ObservedObject var model: ProbeModel
     @State private var showByKm = false
@@ -416,8 +416,9 @@ private struct SootCard: View {
                 }
             }
             Spacer(minLength: 0)
-            if live, model.sootHistory.count >= 2 {
-                // Нажатие — окошко «Сажа с регенерации» по пробегу (решение владельца 28.11).
+            // График — история, а не «сейчас»: после остановки и без мониторинга остаётся последняя поездка
+            // (решение владельца 06.12.2026; с 28.11 он ошибочно скрывался). Нажатие — окошко «Сажа с регенерации» по пробегу.
+            if model.sootHistory.count >= 2 {
                 Button { showByKm = true } label: {
                     SootSparkline(points: model.sootHistory)
                         .frame(width: 130, height: 54)

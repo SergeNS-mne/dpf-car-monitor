@@ -105,8 +105,9 @@ final class ProbeModel: ObservableObject {
     @Published private(set) var avgDistanceKm: Int?
     /// Средний интервал между регенерациями по времени работы двигателя, мин (018B, байты D,E).
     @Published private(set) var avgIntervalMin: Int?
-    /// Масса сажи за последние 30 минут — для мини-графика на главном экране.
-    @Published private(set) var sootHistory: [SootPoint] = []
+    /// Масса сажи за поездку — мини-график на главном экране. После остановки и при выключенном мониторинге остаётся
+    /// график последней поездки (решение владельца 06.12.2026); хранится в файле, переживает перезапуск приложения.
+    @Published private(set) var sootHistory: [SootPoint] = ProbeModel.loadSootHistory()
     /// Сажа с последней регенерации по пробегу — окошко у мини-графика (решение владельца 28.11.2026). Точка — раз в 30 с
     /// вместе с чтением `0434`; хранится в файле, поэтому окошко открывается сразу. После прожига начинается заново.
     @Published private(set) var sootCycle: [SootByKm.Point] = ProbeModel.loadSootCycle()
@@ -385,6 +386,7 @@ final class ProbeModel: ObservableObject {
 
     /// Запомнить последние показатели машины перед остановкой (не для демо и эмулятора).
     private func rememberStopDPF() {
+        saveSootHistory(force: true)
         guard !demo, !onEmulator, let s = soot, let at = dpfUpdatedAt else { return }
         let v = StoppedDPF(sootHex: s.hex, grams: s.grams, at: at, triggerPercent: triggerPercent,
                            avgDistanceKm: avgDistanceKm, avgIntervalMin: avgIntervalMin)
@@ -550,7 +552,7 @@ final class ProbeModel: ObservableObject {
 
     // MARK: История сажи
 
-    struct SootPoint: Identifiable {
+    struct SootPoint: Identifiable, Codable {
         let date: Date
         let grams: Double
         var id: Date { date }
@@ -576,6 +578,32 @@ final class ProbeModel: ObservableObject {
             sootHistory = sootHistory.enumerated().filter { $0.offset % 2 == 0 }.map(\.element)
             if sootHistory.last?.date != last.date { sootHistory.append(last) }
         }
+        // В файл — не чаще раза в минуту и при остановке (`saveSootHistory(force:)`): iOS может выгрузить приложение.
+        saveSootHistory(force: false)
+    }
+
+    private static var sootHistoryURL: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("sootTrip.json")
+    }
+    private var sootHistorySavedAt: Date?
+
+    private static func loadSootHistory() -> [SootPoint] {
+        guard let d = try? Data(contentsOf: sootHistoryURL) else { return [] }
+        let dec = JSONDecoder(); dec.dateDecodingStrategy = .secondsSince1970
+        return (try? dec.decode([SootPoint].self, from: d)) ?? []
+    }
+
+    /// Демо и эмулятор в файл не пишут — после них на экране снова настоящая последняя поездка.
+    private func saveSootHistory(force: Bool) {
+        guard !demo, !onEmulator else { return }
+        let now = Date()
+        if !force, let t = sootHistorySavedAt, now.timeIntervalSince(t) < 60 { return }
+        sootHistorySavedAt = now
+        let enc = JSONEncoder(); enc.dateEncodingStrategy = .secondsSince1970
+        guard let d = try? enc.encode(sootHistory) else { return }
+        let url = Self.sootHistoryURL
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? d.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     // MARK: Сажа с регенерации по пробегу
@@ -828,6 +856,7 @@ final class ProbeModel: ObservableObject {
         clearDisplayedData()
         demo = false
         demoKind = nil
+        sootHistory = Self.loadSootHistory()   // график последней настоящей поездки
         if let saved = stashedDiagnostics {
             reports = saved.reports
             liveEngineFaults = saved.live
@@ -1151,6 +1180,7 @@ final class ProbeModel: ObservableObject {
         if onEmulator, !demo {
             // Проверка на эмуляторе закончена: учебные цифры убрать, на «Состоянии» — снова настоящие замеры машины.
             clearDisplayedData()
+            sootHistory = Self.loadSootHistory()
             health = Self.loadJSON(HealthSnapshot.self, "healthSnapshot") ?? HealthSnapshot()
             healthUpdatedAt = UserDefaults.standard.object(forKey: "healthUpdatedAt") as? Date
         }
