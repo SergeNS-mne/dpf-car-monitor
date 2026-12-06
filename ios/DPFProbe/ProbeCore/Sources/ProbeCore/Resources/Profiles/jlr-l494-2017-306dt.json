@@ -194,6 +194,32 @@
               }
             }
           ]
+        },
+        {
+          "cmd": "2203F0",
+          "source": "Руководство JLR (выдержка, P22D2-77): Turbo Shut Off Valve Opening Position — Commanded (0x03F0) / Measured (0x03F1), только двухтурбинные; масштаб по длине ответа — предположение",
+          "decoder": "jlr.percentByLength",
+          "signals": [
+            {
+              "id": "shutoffDesired",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
+        },
+        {
+          "cmd": "2203F1",
+          "source": "Руководство JLR (выдержка, P22D2-77): Turbo Shut Off Valve Opening Position — Commanded (0x03F0) / Measured (0x03F1), только двухтурбинные; масштаб по длине ответа — предположение",
+          "decoder": "jlr.percentByLength",
+          "signals": [
+            {
+              "id": "shutoffActual",
+              "fmt": {
+                "len": 8
+              }
+            }
+          ]
         }
       ]
     },

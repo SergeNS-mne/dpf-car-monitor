@@ -286,6 +286,9 @@ final class ProbeModel: ObservableObject {
     private var healthPassStartedAt: Date?
     /// Блоки, которые в этой сессии не ответили (нет TPMS, нет пневмоподвески) — больше не спрашиваем.
     private var healthAbsent: Set<String> = []
+    /// Непроверенные команды профиля, на которые блок ответил «нет такого параметра» (`7F 22 31`), — до перезапуска
+    /// больше не спрашиваем (заслонка второй турбины `03F0`/`03F1` у машины с одной турбиной, 06.12.2026).
+    private var healthCmdAbsent: Set<String> = []
     /// Прошлое чтение «задано → факт» разошлось больше чем на 10 пунктов (два подряд — «проверить»).
     @Published private(set) var vaneStatus: HealthStatus = .noData
     @Published private(set) var egrStatus: HealthStatus = .noData
@@ -1635,6 +1638,7 @@ final class ProbeModel: ObservableObject {
         var answered = 0
         for (i, cmd) in g.commands.enumerated() {
             if !running || Task.isCancelled { return }
+            if healthCmdAbsent.contains(cmd) { continue }
             let r = await elm.send(cmd, timeout: 2)
             if let rep = r.reply, let d = OBD.positiveData(lines: rep.lines, request: HealthDecoder.request(cmd)) {
                 answered += 1
@@ -1649,6 +1653,12 @@ final class ProbeModel: ObservableObject {
                 }
             } else {
                 raw[cmd] = r.failure ?? (r.raw.uppercased().contains("NO DATA") ? "no_data" : "neg")
+                // Непроверенная команда, которой у этой машины нет (отказ 31), — больше не спрашиваем: не тратить круг опроса.
+                if vehicleProfile?.command(cmd).map({ $0.verified == nil }) == true,
+                   r.reply.flatMap({ OBD.negativeCode(lines: $0.lines, service: 0x22) }) == 0x31 {
+                    healthCmdAbsent.insert(cmd)
+                    log.write("health_cmd_absent", ["group": g.id, "cmd": cmd])
+                }
                 // Отдельного блока (шины, подвеска) нет: первый запрос без ответа — больше не спрашиваем.
                 if i == 0, g.header != "7E0", g.header != "7E1" {
                     // Замер при пуске мог прийтись на зажигание без двигателя — блок ещё не отвечает; не «узла нет».

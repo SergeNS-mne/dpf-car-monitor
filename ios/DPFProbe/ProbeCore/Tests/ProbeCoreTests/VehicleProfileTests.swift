@@ -26,6 +26,25 @@ final class VehicleProfileTests: XCTestCase {
         XCTAssertEqual(profile.healthGroups, HealthGroup.all)
     }
 
+    /// Заслонка второй турбины (06.12.2026): в профиле без отметки «проверено», масштаб по длине ответа.
+    func testSecondTurboShutoffIsUnverifiedAndScaledByLength() {
+        for cmd in ["2203F0", "2203F1"] {
+            guard let c = profile.command(cmd) else { return XCTFail("нет \(cmd) в профиле") }
+            XCTAssertNil(c.verified, "\(cmd) не проверена ни на одной машине")
+            XCTAssertNotNil(c.source)
+        }
+        XCTAssertEqual(HealthDecoder.percentByLength([0xFF]), 100)
+        XCTAssertEqual(HealthDecoder.percentByLength([0x80]), 50.2)
+        XCTAssertEqual(HealthDecoder.percentByLength([0xFF, 0xFF]), 100)
+        XCTAssertEqual(HealthDecoder.percentByLength([0x80, 0x00]), 50)
+        XCTAssertNil(HealthDecoder.percentByLength([]))
+        XCTAssertNil(HealthDecoder.percentByLength([1, 2, 3]))
+        var s = HealthSnapshot()
+        ProfileDecoder.apply(profile.command("2203F1")!, data: [0xFF], to: &s)
+        XCTAssertEqual(s.shutoffActual, 100)
+        XCTAssertNil(s.shutoffDesired)
+    }
+
     /// Все команды профиля проходят белый список «только чтение».
     func testEveryCommandIsReadOnlyAllowed() {
         for g in profile.groups {
@@ -40,6 +59,7 @@ final class VehicleProfileTests: XCTestCase {
         var s = HealthSnapshot()
         s.oilLevelMM = -1; s.oilVolumeL = -1; s.serviceKm = -1; s.odometerKm = -1; s.headC = -1; s.fuelC = -1; s.ecuVolts = -1
         s.vaneDesired = -1; s.vaneActual = -1; s.boostDesiredKPa = -1; s.boostActualKPa = -1; s.mafGs = -1; s.chargeAirC = -1
+        s.shutoffDesired = -1; s.shutoffActual = -1
         s.egrDesired = -1; s.egrActual = -1; s.bypassCommand = -1; s.bypassPosition = -1; s.egrGasC = -1
         s.injectorTrimsMg = [-1, -1, -1, -1, -1, -1]; s.railDesiredMPa = -1; s.railActualMPa = -1
         s.overheatsATF = -1; s.overheatsOil = -1; s.overheatsCoolant = -1; s.rideMode = -1; s.heightFront = -1; s.heightRear = -1

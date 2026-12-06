@@ -212,6 +212,10 @@ public enum ProfileDecoder {
             let i = d[0] & 0x04 != 0 ? 3 : 1
             s.assign(id, Double(Int(d[i]) - 40), index: nil)
             return true
+        case "jlr.percentByLength":   // заслонка второй турбины `03F0`/`03F1`: масштаб по длине ответа (не проверено)
+            guard let id = c.signals.first?.id else { return false }
+            s.assign(id, HealthDecoder.percentByLength(d), index: nil)
+            return true
         default:
             return false
         }
@@ -238,6 +242,8 @@ extension HealthSnapshot {
         case "boostActualKPa": boostActualKPa = v
         case "mafGs": mafGs = v
         case "chargeAirC": chargeAirC = v
+        case "shutoffDesired": shutoffDesired = v
+        case "shutoffActual": shutoffActual = v
         case "egrDesired": egrDesired = v
         case "egrActual": egrActual = v
         case "bypassCommand": bypassCommand = v
@@ -299,6 +305,8 @@ extension HealthSnapshot {
         if !same(boostActualKPa, o.boostActualKPa) { out.append("boostActualKPa") }
         if !same(mafGs, o.mafGs) { out.append("mafGs") }
         if !same(chargeAirC, o.chargeAirC) { out.append("chargeAirC") }
+        if !same(shutoffDesired, o.shutoffDesired) { out.append("shutoffDesired") }
+        if !same(shutoffActual, o.shutoffActual) { out.append("shutoffActual") }
         if !same(egrDesired, o.egrDesired) { out.append("egrDesired") }
         if !same(egrActual, o.egrActual) { out.append("egrActual") }
         if !same(bypassCommand, o.bypassCommand) { out.append("bypassCommand") }

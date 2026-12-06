@@ -25,6 +25,11 @@ public struct HealthSnapshot: Codable, Equatable, Sendable {
     public var boostActualKPa: Double?
     public var mafGs: Double?
     public var chargeAirC: Double?
+    /// Заслонка отключения второй турбины (только двухтурбинные 306DT/448DT): открытие задано / измерено, %.
+    /// DID `03F0` / `03F1` — руководство JLR (выдержка: P22D2-77, «Turbo Shut Off Valve Opening Position»);
+    /// на машине не проверены, масштаб — предположение (см. `HealthDecoder.percentByLength`). У одной турбины — nil.
+    public var shutoffDesired: Double?
+    public var shutoffActual: Double?
     // EGR
     public var egrDesired: Double?
     public var egrActual: Double?
@@ -62,7 +67,7 @@ public struct HealthGroup: Equatable, Sendable {
 
     public static let all: [HealthGroup] = [
         HealthGroup(id: "oil", header: "7E0", commands: ["2203E6", "2203F2", "220396", "22DD01", "22051D", "220522", "22F442"]),
-        HealthGroup(id: "turbo", header: "7E0", commands: ["2203E0", "220347", "0170", "0166", "22051C"]),
+        HealthGroup(id: "turbo", header: "7E0", commands: ["2203E0", "220347", "0170", "0166", "22051C", "2203F0", "2203F1"]),
         HealthGroup(id: "egr", header: "7E0", commands: ["2203FB", "22052E", "2203C5", "016B"]),
         HealthGroup(id: "fuel", header: "7E0", commands: ["22061B", "2203DC", "0123"]),
         HealthGroup(id: "gearbox", header: "7E1", commands: ["221E65", "221E66", "221E71"]),
@@ -100,6 +105,9 @@ public enum HealthDecoder {
             guard d.count >= 3 else { return false }
             s.mafGs = Double(Int(d[1]) << 8 | Int(d[2])) / 32
         case "22051C": s.chargeAirC = temp()
+        // Заслонка второй турбины — не проверено ни на одной машине (у машины владельца одна турбина, ответ 7F 22 31).
+        case "2203F0": s.shutoffDesired = percentByLength(d)
+        case "2203F1": s.shutoffActual = percentByLength(d)
         case "2203FB": s.egrDesired = pct()
         case "22052E": s.egrActual = pct()
         case "2203C5": s.bypassCommand = pct()
@@ -139,6 +147,17 @@ public enum HealthDecoder {
     }
 
     /// Запрос и байты ответа для `OBD.positiveData`.
+    /// Процент открытия, масштаб по длине ответа — как у соседних DID этого ЭБУ: 1 байт — A·100/255 (клапан EGR
+    /// `03FB`, байпас `03C5`), 2 байта — (A·256+B)/655,35 (привод турбины `03E0`). Иная длина — нет данных.
+    /// Предположение до первого журнала с двухтурбинной машины (решение владельца 06.12.2026).
+    public static func percentByLength(_ d: [UInt8]) -> Double? {
+        switch d.count {
+        case 1: return (Double(d[0]) * 100 / 255 * 10).rounded() / 10
+        case 2: return (Double(Int(d[0]) << 8 | Int(d[1])) / 655.35 * 10).rounded() / 10
+        default: return nil
+        }
+    }
+
     public static func request(_ cmd: String) -> [UInt8] {
         stride(from: 0, to: cmd.count, by: 2).compactMap {
             let a = cmd.index(cmd.startIndex, offsetBy: $0)

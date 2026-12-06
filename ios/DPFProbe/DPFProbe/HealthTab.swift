@@ -372,6 +372,11 @@ private struct HealthCard: View {
             DetailRow("Расход воздуха", h.mafGs.map { String(localized: "\(one($0)) г/с") })
             DetailRow("Воздух после интеркулера", h.chargeAirC.map { "\(Int($0)) °C" })
             Note("100 % — лопатки закрыты. На холостых 70–85 %, под нагрузкой открываются. Задано и факт должны совпадать.")
+            // Только двухтурбинные: у одной турбины блок отвечает отказом, значений нет — строк не видно.
+            if h.shutoffDesired != nil || h.shutoffActual != nil {
+                TargetBar(title: String(localized: "Заслонка второй турбины"), target: h.shutoffDesired, actual: h.shutoffActual)
+                Note("Закрыта — работает одна турбина, открыта — подключена вторая. Показано для сведения: команды взяты из руководства JLR и ещё не проверены на машине, статус по ним не ставится.")
+            }
         case .egr:
             TargetBar(title: String(localized: "Клапан EGR"), target: h.egrDesired, actual: h.egrActual)
             DetailRow("Байпас охладителя", h.bypassCommand.map { $0 >= 50 ? String(localized: "открыт") : String(localized: "закрыт") })
