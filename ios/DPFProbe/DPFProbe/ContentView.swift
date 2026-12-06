@@ -1080,7 +1080,7 @@ private struct LastRegenCard: View {
             .card()
         }
         .buttonStyle(.plain)
-        .sheet(isPresented: $showHistory) { RegenHistoryView(records: model.regenHistory, kmSinceLast: model.kmSinceRegenShown) }
+        .sheet(isPresented: $showHistory) { RegenHistoryView(records: model.regenHistory) }
     }
 }
 
@@ -1109,8 +1109,6 @@ enum RegenFormat {
 /// «Последняя регенерация» → регенерации за 30 дней; внизу — ссылка на журнал всех регенераций.
 private struct RegenHistoryView: View {
     let records: [RegenRecord]
-    /// Пробег после последней регенерации (счётчик ЭБУ `0434`) — у самой свежей записи.
-    let kmSinceLast: Double?
     @Environment(\.dismiss) private var dismiss
 
     private var recent: [RegenRecord] {
@@ -1129,13 +1127,13 @@ private struct RegenHistoryView: View {
                                  : LocalizedStringKey("За последние 30 дней регенераций не было."))
                                 .foregroundStyle(.secondary)
                         }
-                        ForEach(recent) { RegenRow(r: $0, kmSince: $0.start == records.first?.start ? kmSinceLast : nil) }
+                        ForEach(recent) { RegenRow(r: $0) }
                     } header: {
                         if !recent.isEmpty { Text("За 30 дней: \(recent.count)") }
                     }
                     Section {
                         NavigationLink {
-                            RegenJournalView(records: records, kmSinceLast: kmSinceLast)
+                            RegenJournalView(records: records)
                         } label: {
                             Label("Журнал всех регенераций (\(records.count))", systemImage: "list.bullet.rectangle")
                         }
@@ -1157,7 +1155,6 @@ private struct RegenHistoryView: View {
 /// Все записанные регенерации, по месяцам.
 private struct RegenJournalView: View {
     let records: [RegenRecord]
-    let kmSinceLast: Double?
 
     var body: some View {
         let byMonth = Dictionary(grouping: records) { r in
@@ -1171,7 +1168,7 @@ private struct RegenJournalView: View {
                 ForEach(byMonth.keys.sorted(by: >), id: \.self) { month in
                     let items = byMonth[month] ?? []
                     Section("\(month.formatted(.dateTime.month(.wide).year())) · \(items.count)") {
-                        ForEach(items) { RegenRow(r: $0, kmSince: $0.start == records.first?.start ? kmSinceLast : nil) }
+                        ForEach(items) { RegenRow(r: $0) }
                     }
                 }
             }
@@ -1187,8 +1184,6 @@ private struct RegenJournalView: View {
 /// Одна регенерация: дата, длительность, сажа до/после, температура, пробег, перепад на холостых.
 private struct RegenRow: View {
     let r: RegenRecord
-    /// Только у последней регенерации: сколько проехали после неё.
-    var kmSince: Double? = nil
 
     var body: some View {
                     VStack(alignment: .leading, spacing: 6) {
@@ -1201,12 +1196,8 @@ private struct RegenRow: View {
                                     Text("\(Int(km.rounded())) км").fontWeight(.semibold).monospacedDigit()
                                 }
                             }
-                            if let km = kmSince {
-                                GridRow {
-                                    Text("Пробег после регенерации").foregroundStyle(.secondary)
-                                    Text("\(Int(km.rounded())) км").fontWeight(.semibold).monospacedDigit()
-                                }
-                            }
+                            // «Пробег после регенерации» здесь не показываем (решение владельца 06.12.2026): он есть на главном
+                            // экране, а в журнале у последней регенерации путал с «Пробегом от предыдущей».
                             if let odo = r.odometerKm {
                                 row(String(localized: "Одометр"), String(localized: "\(odo.formatted()) км"))
                             }
