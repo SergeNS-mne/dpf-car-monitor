@@ -15,9 +15,9 @@ final class ProbeModel: ObservableObject {
 
     // MARK: Настройки (сохраняются между запусками)
 
-    @Published var commandsText: String {
-        didSet { defaults.set(commandsText, forKey: "commandsText"); validateCommands() }
-    }
+    /// Команды опроса — всегда из профиля машины (решение владельца 12.12.2026: поле «Команды опроса» убрано,
+    /// сохранённый когда-то свой список больше не учитывается — иначе изменённый список уже не вернуть).
+    var commandsText: String { Self.defaultPollText }
     /// Как сообщать о начале и конце активной регенерации.
     @Published var alertMode: AlertMode {
         didSet { defaults.set(alertMode.rawValue, forKey: "alertMode"); speaker.mode = alertMode }
@@ -92,6 +92,11 @@ final class ProbeModel: ObservableObject {
     /// Когда отпустили адаптер: события в первые секунды — это наше собственное отключение, не Car Scanner
     /// (19.11 iOS прислала «подключился» и «отключился» в ту же секунду, что мы отпустили адаптер).
     private var releaseStartedAt: Date?
+    /// Поток чужих ответов адаптера — с ним сейчас говорит другое приложение (Car Scanner).
+    private var foreignReplies = ForeignReplyDetector()
+    /// Пауза поставлена самим приложением (другое приложение уже держало адаптер): вернуться, как только
+    /// оно отключится, не дожидаясь конца паузы.
+    private var autoRelease = false
     /// Разрешены ли уведомления (nil — ещё не спрашивали). Без них не работает «Звуковой сигнал» и баннеры.
     @Published private(set) var notificationsAllowed: Bool?
 
@@ -366,13 +371,16 @@ final class ProbeModel: ObservableObject {
     }
     /// Байпас охладителя EGR на прогретом двигателе: команда и температура газов (последние 60 чтений).
     @Published private(set) var bypassSamples: [BypassSample] = ProbeModel.loadJSON([BypassSample].self, "bypassSamples") ?? []
-    /// Своя норма объёма масла — медиана прошлых верных замеров (без текущего).
-    var oilBaselineL: Double? {
+    /// Своя норма уровня масла, мм — медиана прогретых замеров прошлых поездок (без текущей; `OilLevelRule`).
+    var oilBaselineMM: Double? {
         var h = oilHistory
-        if let last = h.last, last == oilSettled { h.removeLast() }
-        return HealthHistory.oilBaseline(h)
+        if oilTripInHistory, !h.isEmpty { h.removeLast() }
+        return HealthHistory.oilBaselineMM(h)
     }
-    private var oilSampledThisSession = false
+    /// Верные замеры этой поездки — в историю идёт медиана прогретых (решение владельца 12.12.2026), а не первый.
+    private var oilTripReadings: [OilLevelSample] = []
+    /// Значение этой поездки уже в истории (последний элемент) — обновляется с каждым прогретым замером.
+    private var oilTripInHistory = false
 
     static func loadJSON<T: Decodable>(_ type: T.Type, _ key: String) -> T? {
         guard let d = UserDefaults.standard.data(forKey: key) else { return nil }
@@ -482,9 +490,8 @@ final class ProbeModel: ObservableObject {
     private var kmSinceRegenEvery: TimeInterval {
         vehicleProfile?.dpfCommand(DistanceSinceRegen.command)?.everySeconds ?? Self.kmSinceRegenInterval
     }
-    /// Прежние наборы по умолчанию — заменяются новым автоматически (свои правки пользователя не трогаем).
-    private static let oldDefaultCommands: Set<String> = ["010C", "ATSH7E0\n018B\n22061F\n010C",
-                                                          "ATSH7E0\n018B\n22061F\n0178\n017A\n010C\n010D"]
+    /// Был свой список команд (не как в профиле) — записать в журнал при запуске, что он сброшен.
+    private var pendingCommandsReset = false
 
     let log = EventLog()
     let link = BLELink()
@@ -554,10 +561,11 @@ final class ProbeModel: ObservableObject {
 
     private init() {
         let d = UserDefaults.standard
-        // Старое значение тестовой версии (только обороты) заменяем на набор DPF.
-        let stored = d.string(forKey: "commandsText")
-        commandsText = (stored == nil || stored == Self.defaultCommands || Self.oldDefaultCommands.contains(stored!))
-            ? Self.defaultPollText : stored!
+        // Свой список команд из прежних версий больше не нужен — опрос всегда по профилю.
+        if let stored = d.string(forKey: "commandsText") {
+            d.removeObject(forKey: "commandsText")
+            if stored != Self.defaultPollText { pendingCommandsReset = true }
+        }
         // Старая настройка «голос вкл/выкл» переносится: выключенный голос → «Звуковой сигнал».
         if let m = AlertMode(rawValue: d.string(forKey: "alertMode") ?? "") {
             alertMode = m
@@ -584,7 +592,10 @@ final class ProbeModel: ObservableObject {
 
         let sink: (String, [String: Any]) -> Void = { [weak self] e, f in self?.log.write(e, f) }
         link.onEvent = sink
-        elm.onEvent = sink
+        elm.onEvent = { [weak self] e, f in
+            self?.log.write(e, f)
+            if e == "elm_unsolicited" { self?.foreignReplySeen() }
+        }
         speaker.onEvent = sink
         activity.onEvent = sink
         link.onConnectionEvent = { [weak self] connected in self?.otherAppConnectionEvent(connected) }
@@ -1013,7 +1024,7 @@ final class ProbeModel: ObservableObject {
             SuspensionSample(date: now.addingTimeInterval(-900), springs: [195, 191, 197, 198], heightFront: 90, heightRear: 119),
             SuspensionSample(date: now, springs: [214, 187, 197, 210], heightFront: 100, heightRear: 114),
         ]
-        oilHistory = [OilLevelSample(date: now, levelMM: 120, volumeL: 5.7)]   // 21.11 12:11, масло 87 °C
+        oilHistory = [OilLevelSample(date: now, levelMM: 120, volumeL: 5.7, oilC: 87)]   // 21.11 12:11, масло 87 °C
         oilSettled = oilHistory.last
         // Уровень по JLR в демо — уровни при пуске из журналов 01–03.12 (мм, масло °C): утром ниже, после поездки выше.
         let jlr: [(Int, Double, Int, Double)] = [(135, 6.8, 2519, -2), (143, 7.2, 20, 76), (140, 7.1, 18, 88), (137, 6.9, 2475, 2)]
@@ -1127,6 +1138,10 @@ final class ProbeModel: ObservableObject {
         } else {
             log.write("profile_load_failed", ["id": VehicleProfiles.l494_2017_306DT])
         }
+        if pendingCommandsReset {
+            pendingCommandsReset = false
+            log.write("poll_commands_reset")
+        }
         link.activate()
         // Если до выгрузки проверка шла — продолжаем сами, в том числе после перезапуска системой в фоне.
         if defaults.bool(forKey: "wasRunning") {
@@ -1232,6 +1247,21 @@ final class ProbeModel: ObservableObject {
         if linkState == .ready { activity.start(state: activityState()) }
         defaults.set(true, forKey: "wasRunning")
         log.write("probe_start", ["mode": Self.pollModeName, "commands": commands.joined(separator: ",")])
+        // Мониторинг включили, пока адаптер держит другое приложение (Car Scanner), — не подключаться параллельно,
+        // а ждать, как при возврате после паузы (решение владельца 12.12.2026: 12.12 у тестировщика два приложения
+        // говорили с адаптером одновременно — сотни неудачных запросов).
+        if defaults.object(forKey: "releasedUntil") == nil, link.isDefinitelyHeldByAnotherApp() {
+            running = true
+            message = ""
+            activity.attachExisting()
+            releasedUntil = Date()
+            autoRelease = true
+            releaseStartedAt = nil
+            link.watchConnectionEvents(true)
+            log.write("start_waits_for_other_app")
+            reclaimAdapter()
+            return
+        }
         resume()
     }
 
@@ -1295,6 +1325,7 @@ final class ProbeModel: ObservableObject {
         releaseTask = nil
         releasedUntil = nil
         waitingForOtherApp = false
+        autoRelease = false
         speaker.cancelReleaseEnd()
         link.watchConnectionEvents(false)
         pollTask?.cancel()
@@ -1810,16 +1841,25 @@ final class ProbeModel: ObservableObject {
         }
         if group == "oil", let lvl = health.oilLevelMM,
            OilLevelReading.isSettled(speedKmh: speedKmh, rpm: rpm, stillSince: stillSince, engineRunS: runS, now: now) {
-            let sample = OilLevelSample(date: now, levelMM: lvl, volumeL: health.oilVolumeL)
+            let sample = OilLevelSample(date: now, levelMM: lvl, volumeL: health.oilVolumeL, oilC: oilC)
             oilSettled = sample
             saveJSON(sample, "oilSettled")
+            let comparable = OilLevelRule.isComparable(sample)
             log.write("oil_level_settled", ["level_mm": lvl, "volume_l": health.oilVolumeL ?? -1,
                                             "still_s": Int(now.timeIntervalSince(stillSince ?? now)),
-                                            "engine_run_s": Int(runS ?? -1), "rpm": Int(rpm ?? -1)])
-            guard !oilSampledThisSession else { return }
-            oilSampledThisSession = true
-            oilHistory.append(sample)
-            if oilHistory.count > 60 { oilHistory.removeFirst(oilHistory.count - 60) }
+                                            "engine_run_s": Int(runS ?? -1), "rpm": Int(rpm ?? -1),
+                                            "oil_c": oilC ?? -99, "comparable": comparable])
+            // В историю — только прогретые замеры (масло от 50 °C), одно значение на поездку: медиана.
+            guard comparable else { return }
+            oilTripReadings.append(sample)
+            guard let trip = OilLevelRule.tripSample(oilTripReadings) else { return }
+            if oilTripInHistory, !oilHistory.isEmpty {
+                oilHistory[oilHistory.count - 1] = trip
+            } else {
+                oilHistory.append(trip)
+                oilTripInHistory = true
+                if oilHistory.count > 60 { oilHistory.removeFirst(oilHistory.count - 60) }
+            }
             saveJSON(oilHistory, "oilLevelHistory")
         }
     }
@@ -2702,10 +2742,25 @@ final class ProbeModel: ObservableObject {
 
     // MARK: Пауза для Car Scanner
 
+    /// Пришёл ответ без нашего запроса. Поток таких ответов — с адаптером говорит другое приложение:
+    /// уйти на паузу, как по кнопке, и сказать об этом (решение владельца 12.12.2026).
+    private func foreignReplySeen() {
+        guard running, releasedUntil == nil, linkState == .ready else { foreignReplies.reset(); return }
+        guard foreignReplies.note(at: ProcessInfo.processInfo.systemUptime) else { return }
+        log.write("foreign_replies_detected", ["threshold": foreignReplies.threshold,
+                                               "window_s": Int(foreignReplies.window)])
+        releaseForCarScanner(auto: true)
+        speaker.notify(String(localized: "С адаптером работает другое приложение (Car Scanner). DPF Car Monitor поставил мониторинг на паузу и вернётся, когда адаптер освободится."),
+                       sound: false)
+    }
+
     /// Отпустить адаптер на `releaseMinutes`: отключиться, чтобы Car Scanner мог подключиться.
     /// По окончании — вернуться, но только если адаптер не занят другим приложением.
-    func releaseForCarScanner() {
+    /// `auto` — пауза поставлена самим приложением (поток чужих ответов), а не кнопкой.
+    func releaseForCarScanner(auto: Bool = false) {
         guard running, releasedUntil == nil else { return }
+        foreignReplies.reset()
+        autoRelease = auto
         let until = Date().addingTimeInterval(Double(releaseMinutes) * 60)
         releasedUntil = until
         clearLiveTemps()
@@ -2724,7 +2779,7 @@ final class ProbeModel: ObservableObject {
         speaker.scheduleReleaseEnd(at: until)
         link.watchConnectionEvents(true)
         activity.update(activityState(), force: true)
-        log.write("released_for_car_scanner", ["minutes": releaseMinutes])
+        log.write("released_for_car_scanner", ["minutes": releaseMinutes, "auto": auto])
         releaseTask?.cancel()
         releaseTask = Task { [weak self] in
             try? await Task.sleep(for: .seconds(until.timeIntervalSinceNow))
@@ -2746,7 +2801,7 @@ final class ProbeModel: ObservableObject {
         if own { return }
         if connected {
             otherAppConnectedDuringRelease = true
-        } else if otherAppConnectedDuringRelease, Date() >= until {
+        } else if autoRelease || (otherAppConnectedDuringRelease && Date() >= until) {
             reclaimAdapter()
         }
     }
@@ -2778,6 +2833,7 @@ final class ProbeModel: ObservableObject {
         guard running, !Task.isCancelled else { return }
         releasedUntil = nil
         waitingForOtherApp = false
+        autoRelease = false
         speaker.cancelReleaseEnd()
         link.watchConnectionEvents(false)
         log.write("reclaimed_adapter")
@@ -2900,7 +2956,8 @@ final class ProbeModel: ObservableObject {
     private func wakeFromPark() {
         parked = false
         engineRunningSince = nil
-        oilSampledThisSession = false
+        oilTripReadings = []
+        oilTripInHistory = false
         log.rotate(reason: "trip_start")   // журнал: файл на поездку
         log.write("unparked")
     }

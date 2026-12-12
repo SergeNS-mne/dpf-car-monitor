@@ -254,8 +254,10 @@ private struct HealthCard: View {
             default: temp = .ok
             }
             // Свой интервал включён — «внимание» и «проверить» по нему, иначе по ТО машины.
-            return max(HealthRules.oil(volumeL: model.oilSettled?.volumeL, serviceKm: model.ownOilRemainingKm ?? h.serviceKm,
-                                       baselineL: model.oilBaselineL), temp)
+            // Уровень — только прогретый замер против своей нормы в мм (решение владельца 12.12.2026, `OilLevelRule`).
+            return max(HealthRules.oil(levelMM: model.oilSettled?.levelMM, oilC: model.oilSettled?.oilC,
+                                       baselineMM: model.oilBaselineMM,
+                                       serviceKm: model.ownOilRemainingKm ?? h.serviceKm), temp)
         case .cooling: return HealthRules.cooling(coolantC: model.coolantC, volts: h.ecuVolts)
         case .turbo:
             return model.vaneStatus == .noData ? HealthRules.tracking(desired: h.vaneDesired, actual: h.vaneActual) : model.vaneStatus
@@ -351,7 +353,11 @@ private struct HealthCard: View {
             DetailRow("Уровень сейчас", model.oilSettled.map { String(localized: "\($0.levelMM) мм") })
             DetailRow("Объём", model.oilSettled?.volumeL.map { String(localized: "\(one($0)) л") })
             DetailRow("Замер", model.oilSettled.map { $0.date.formatted(date: .abbreviated, time: .shortened) })
-            DetailRow("Обычный объём", model.oilBaselineL.map { String(localized: "\(one($0)) л") })
+            DetailRow("Обычный уровень", model.oilBaselineMM.map { String(localized: "\(Int($0.rounded())) мм") })
+            // Холодный замер уровень показывает, но не оценивается (решение владельца 12.12.2026).
+            if let s = model.oilSettled, !OilLevelRule.isComparable(s) {
+                Caption(String(localized: "оценка — когда масло прогреется до \(Int(OilLevelRule.minOilC)) °C"))
+            }
             DetailRow("Температура", model.oilC.map { "\(Int($0)) °C" })
             // «До ТО» — число машины, всегда (решение владельца 22.11, подтверждено 12.12). Со своим интервалом —
             // «До замены масла»: пробег последнего ТО программа считает сама по рынку машины (решение 12.12.2026).

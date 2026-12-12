@@ -91,21 +91,58 @@ final class HealthRulesTests: XCTestCase {
         XCTAssertFalse(OilLevelReading.isSettled(speedKmh: nil, rpm: 660, stillSince: t0, engineRunS: 600, now: t0.addingTimeInterval(600)))
     }
 
-    func testOilAgainstOwnBaselineAndBypassByTemperature() {
-        // Своя норма 5,6 л: 5,2 — ещё норма, 5,1 — упал на 0,5, 6,1 — вырос на 0,5.
+    func testOilComparedOnlyHotInMillimetres() {
+        // Правило 12.12.2026: прогретое масло (от 50 °C), мм, порог 10 мм против своей нормы.
         let d = Date(timeIntervalSince1970: 0)
-        let hist = [5.5, 5.7, 5.6, 5.6].map { OilLevelSample(date: d, levelMM: 118, volumeL: $0) }
-        let base = HealthHistory.oilBaseline(hist)!
-        XCTAssertEqual(base, 5.6, accuracy: 0.001)
-        XCTAssertEqual(HealthRules.oil(volumeL: 5.2, serviceKm: 10_000, baselineL: base), .ok)
-        XCTAssertEqual(HealthRules.oil(volumeL: 5.1, serviceKm: 10_000, baselineL: base), .watch)
-        XCTAssertEqual(HealthRules.oil(volumeL: 6.1, serviceKm: 10_000, baselineL: base), .watch)
-        XCTAssertNil(HealthHistory.oilBaseline(Array(hist.prefix(2))))
+        let hist = [122, 126, 122].map { OilLevelSample(date: d, levelMM: $0, volumeL: 5.9, oilC: 75) }
+        let base = HealthHistory.oilBaselineMM(hist)!
+        XCTAssertEqual(base, 122, accuracy: 0.001)
+        XCTAssertEqual(HealthRules.oil(levelMM: 127, oilC: 70, baselineMM: base, serviceKm: 10_000), .ok)
+        XCTAssertEqual(HealthRules.oil(levelMM: 112, oilC: 70, baselineMM: base, serviceKm: 10_000), .watch)
+        XCTAssertEqual(HealthRules.oil(levelMM: 132, oilC: 90, baselineMM: base, serviceKm: 10_000), .watch)
+        // Холодный замер 12.12 у тестировщика (115 мм при −1 °C) — не оценивается.
+        XCTAssertEqual(HealthRules.oil(levelMM: 115, oilC: -1, baselineMM: base, serviceKm: 10_000), .ok)
+        XCTAssertEqual(HealthRules.oil(levelMM: 100, oilC: nil, baselineMM: base, serviceKm: 10_000), .ok)
+        // Своей нормы ещё нет — уровень не оценивается.
+        XCTAssertEqual(HealthRules.oil(levelMM: 100, oilC: 80, baselineMM: nil, serviceKm: 10_000), .ok)
+        XCTAssertNil(HealthHistory.oilBaselineMM(Array(hist.prefix(2))))
+    }
+
+    func testOilBaselineIgnoresColdAndOldSamples() {
+        // Старые замеры без температуры (до сборки 24) и холодные — не в норме: у тестировщика «обычный объём»
+        // из них вышел 6,3 л при настоящих 5,4–5,9.
+        let d = Date(timeIntervalSince1970: 0)
+        var hist = [OilLevelSample(date: d, levelMM: 126, volumeL: 6.8),
+                    OilLevelSample(date: d, levelMM: 109, volumeL: 6.8),
+                    OilLevelSample(date: d, levelMM: 115, volumeL: 5.5, oilC: 10)]
+        XCTAssertNil(HealthHistory.oilBaselineMM(hist))
+        hist += [118, 119, 120].map { OilLevelSample(date: d, levelMM: $0, volumeL: 5.7, oilC: 90) }
+        XCTAssertEqual(HealthHistory.oilBaselineMM(hist)!, 119, accuracy: 0.001)
+    }
+
+    func testOilTripSampleIsMedianOfHotReadings() {
+        let d = Date(timeIntervalSince1970: 0)
+        let trip = [(115, 20.0), (121, 45.0), (122, 52.0), (123, 55.0), (126, 60.0)].map {
+            OilLevelSample(date: d, levelMM: $0.0, volumeL: 5.8, oilC: $0.1)
+        }
+        let t = OilLevelRule.tripSample(trip)!
+        XCTAssertEqual(t.levelMM, 123)   // 122, 123, 126 — прогретые
+        XCTAssertEqual(t.oilC, 60)
+        XCTAssertNil(OilLevelRule.tripSample(Array(trip.prefix(2))))
+    }
+
+    func testOilSampleDecodesWithoutTemperature() throws {
+        // Замеры, сохранённые до сборки 24, читаются (температура — nil).
+        let json = #"{"date":0,"levelMM":120,"volumeL":5.7}"#.data(using: .utf8)!
+        let s = try JSONDecoder().decode(OilLevelSample.self, from: json)
+        XCTAssertEqual(s.levelMM, 120)
+        XCTAssertNil(s.oilC)
     }
 
     func testOilCoolingGearboxTyres() {
-        XCTAssertEqual(HealthRules.oil(volumeL: 5.7, serviceKm: 10_896), .ok)
-        XCTAssertEqual(HealthRules.oil(volumeL: 5.7, serviceKm: 800), .watch)
+        XCTAssertEqual(HealthRules.oil(levelMM: 118, oilC: 90, baselineMM: nil, serviceKm: 10_896), .ok)
+        XCTAssertEqual(HealthRules.oil(levelMM: 118, oilC: 90, baselineMM: nil, serviceKm: 800), .watch)
+        XCTAssertEqual(HealthRules.oil(levelMM: 118, oilC: 90, baselineMM: nil, serviceKm: 0), .alert)
         XCTAssertEqual(HealthRules.cooling(coolantC: 85, volts: 14.8), .ok)
         // Те же нормы, что на главном экране: внимание выше 105, перегрев выше 115 °C.
         XCTAssertEqual(HealthRules.cooling(coolantC: 104, volts: 14.8), .ok)

@@ -194,6 +194,14 @@ final class BLELink: NSObject {
         return connected.contains { $0.identifier == id }
     }
 
+    /// То же, но без перестраховки: true, только когда Bluetooth включён и iOS прямо говорит, что адаптер
+    /// подключён к этому iPhone не нами. Для решения при включении мониторинга — неизвестное состояние
+    /// Bluetooth (сразу после запуска приложения) не должно отправлять в ожидание.
+    func isDefinitelyHeldByAnotherApp() -> Bool {
+        guard let central, central.state == .poweredOn, savedPeripheralID != nil else { return false }
+        return isHeldByAnotherApp()
+    }
+
     // MARK: Запись
 
     @discardableResult

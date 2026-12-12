@@ -365,24 +365,19 @@ public enum HealthRules {
         return m > injectorAlertMg ? .alert : (m > injectorWatchMg ? .watch : .ok)
     }
 
-    /// Отклонение объёма масла от своей обычной нормы, л: падение — расход или течь, рост — возможно, топливо в масле.
-    public static let oilDriftL = 0.5
-    /// Пока своей нормы нет (меньше трёх верных замеров): «внимание» ниже этого объёма.
-    public static let oilMinNoBaselineL = 5.0
     /// До ТО меньше — «внимание».
     public static let serviceWatchKm = 1000
 
-    /// Масло: объём — только верный замер на стоянке. Есть своя норма (медиана прошлых замеров) — сравниваем с ней:
-    /// на 0,5 л ниже или выше — «внимание». Нормы ещё нет — «внимание» ниже 5,0 л. До ТО ≤ 0 — «проверить», < 1000 км — «внимание».
-    public static func oil(volumeL: Double?, serviceKm: Int?, baselineL: Double? = nil) -> HealthStatus {
-        guard volumeL != nil || serviceKm != nil else { return .noData }
+    /// Масло (решение владельца 12.12.2026): уровень оценивается только в одинаковом режиме — прогретое масло
+    /// на холостых (`OilLevelRule`), в миллиметрах, против своей нормы (медиана прогретых замеров прошлых поездок):
+    /// на 10 мм ниже или выше — «внимание» (ниже — расход или течь, выше — возможно, топливо в масле).
+    /// Холоднее 50 °C или своей нормы ещё нет — уровень не оценивается. До ТО ≤ 0 — «проверить», < 1000 км — «внимание».
+    public static func oil(levelMM: Int?, oilC: Double?, baselineMM: Double?, serviceKm: Int?) -> HealthStatus {
+        guard levelMM != nil || serviceKm != nil else { return .noData }
         if let km = serviceKm, km <= 0 { return .alert }
-        if let v = volumeL {
-            if let b = baselineL {
-                if abs(v - b) >= oilDriftL - 1e-9 { return .watch }
-            } else if v < oilMinNoBaselineL {
-                return .watch
-            }
+        if let mm = levelMM, OilLevelRule.isComparable(oilC: oilC), let b = baselineMM,
+           abs(Double(mm) - b) >= Double(OilLevelRule.driftMM) - 1e-9 {
+            return .watch
         }
         if let km = serviceKm, km < serviceWatchKm { return .watch }
         return .ok
@@ -491,12 +486,47 @@ public struct SuspensionSample: Codable, Equatable, Sendable {
     }
 }
 
-/// Уровень масла, замеренный на стоянке (см. `OilLevelReading`).
+/// Уровень масла, замеренный на стоянке (см. `OilLevelReading`). `oilC` — температура масла в момент замера
+/// (с 12.12.2026, сборка 24; в старых замерах её нет — такие в свою норму не идут).
 public struct OilLevelSample: Codable, Equatable, Sendable {
     public var date: Date
     public var levelMM: Int
     public var volumeL: Double?
-    public init(date: Date, levelMM: Int, volumeL: Double?) { self.date = date; self.levelMM = levelMM; self.volumeL = volumeL }
+    public var oilC: Double?
+    public init(date: Date, levelMM: Int, volumeL: Double?, oilC: Double? = nil) {
+        self.date = date; self.levelMM = levelMM; self.volumeL = volumeL; self.oilC = oilC
+    }
+}
+
+/// С чем сравнивать уровень масла (решение владельца 12.12.2026). Сравнивать только в одинаковом режиме:
+/// - **масло не ниже 50 °C.** У тестировщика на холостых масло 0–40 °C — 113–115 мм (5,4 л), выше 40 °C — 120–127 мм
+///   (5,8–6,1 л): ступенька ≈ 8 мм около 40 °C, выше почти ровно; 50 °C — ступенька плюс запас. У владельца
+///   от 50 до 100 °C — 117–122 мм;
+/// - **миллиметры, не литры.** Литры (`2203F2`, расчёт ЭБУ) первые 2,5–4 мин после пуска держат старое значение
+///   (06.12 и 09.12 — 6,8 л при 109–126 мм); по руководству JLR уровень усредняется и показания нет, пока он
+///   не устоится (L494, General Engine Information — Oil Pan Components). Миллиметры (`2203E6`) — живой датчик;
+/// - **порог 10 мм** ≈ 0,5 л (у тестировщика 113 мм — 5,4 л, 123 мм — 5,9 л);
+/// - холостые и 3 мин стоянки — `OilLevelReading` (по журналам владельца после трассы на 3-й минуте уже 119 мм).
+/// Проверка по журналам 12.12: старое правило (литры, первый замер поездки) дало у тестировщика «внимание»
+/// в 123 из 131 замеров, новое — ни одного; у владельца 753 оценки, отклонения −2,5…+2,75 мм.
+public enum OilLevelRule {
+    public static let minOilC = 50.0
+    public static let driftMM = 10
+    /// Сколько поездок с прогретым замером нужно для своей нормы.
+    public static let minTrips = 3
+    /// Своя норма — по стольким последним поездкам.
+    public static let lastTrips = 20
+
+    public static func isComparable(oilC: Double?) -> Bool { (oilC ?? -.infinity) >= minOilC }
+    public static func isComparable(_ s: OilLevelSample) -> Bool { isComparable(oilC: s.oilC) }
+
+    /// Значение поездки — медиана её прогретых замеров (а не первый замер).
+    public static func tripSample(_ readings: [OilLevelSample]) -> OilLevelSample? {
+        let hot = readings.filter(isComparable)
+        guard let last = hot.last, let m = HealthRules.median(hot.map { Double($0.levelMM) }) else { return nil }
+        return OilLevelSample(date: last.date, levelMM: Int(m.rounded()),
+                              volumeL: HealthRules.median(hot.compactMap(\.volumeL)), oilC: last.oilC)
+    }
 }
 
 /// Когда уровню масла можно верить. На ходу масло разносится по двигателю и датчик в поддоне занижает:
@@ -615,10 +645,11 @@ public struct BypassSample: Codable, Equatable, Sendable {
 }
 
 public enum HealthHistory {
-    /// Своя норма объёма масла — медиана последних 20 верных замеров (нужно не меньше трёх).
-    public static func oilBaseline(_ samples: [OilLevelSample]) -> Double? {
-        let v = samples.suffix(20).compactMap(\.volumeL)
-        guard v.count >= 3 else { return nil }
+    /// Своя норма уровня масла, мм — медиана прогретых замеров последних 20 поездок (нужно не меньше трёх;
+    /// старые замеры без температуры не считаются, `OilLevelRule`).
+    public static func oilBaselineMM(_ samples: [OilLevelSample]) -> Double? {
+        let v = samples.filter(OilLevelRule.isComparable).suffix(OilLevelRule.lastTrips).map { Double($0.levelMM) }
+        guard v.count >= OilLevelRule.minTrips else { return nil }
         return HealthRules.median(v)
     }
 

@@ -971,22 +971,6 @@
         }
       }
     },
-    "Без пауз: следующий запрос — сразу после ответа адаптера. Ответы приходят по Bluetooth и будят приложение — так оно работает в фоне. Машину заглушили — приложение сразу засыпает (адаптер остался на связи при выключенном зажигании — опрос блоков прекращается, 5 минут ждём запуска); завели — iOS сама подключает адаптер и будит его." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No pauses: the next request goes right after the adapter's reply. Replies arrive over Bluetooth and wake the app — that is how it works in the background. Car switched off — the app goes to sleep right away (if the adapter stays connected with the ignition off, polling of the units stops and the app waits 5 minutes for a restart); engine started — iOS connects the adapter and wakes the app by itself."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Без пауз: следующий запрос — сразу после ответа адаптера. Ответы приходят по Bluetooth и будят приложение — так оно работает в фоне. Машину заглушили — приложение сразу засыпает (адаптер остался на связи при выключенном зажигании — опрос блоков прекращается, 5 минут ждём запуска); завели — iOS сама подключает адаптер и будит его."
-          }
-        }
-      }
-    },
     "Без регенерации" : {
       "localizations" : {
         "en" : {
@@ -1391,22 +1375,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Вернуть"
-          }
-        }
-      }
-    },
-    "Вернуть команды по умолчанию" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Restore default commands"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Вернуть команды по умолчанию"
           }
         }
       }
@@ -3289,22 +3257,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Колокольчик"
-          }
-        }
-      }
-    },
-    "Команды опроса" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Polling commands"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Команды опроса"
           }
         }
       }
@@ -6368,22 +6320,6 @@
         }
       }
     },
-    "Работа в фоне" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Background operation"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Работа в фоне"
-          }
-        }
-      }
-    },
     "Рабочая температура ZF 8HP — около 80–100 °C. Выше масло стареет быстрее: буксировка, пробки в жару, очень быстрая езда." : {
       "localizations" : {
         "en" : {
@@ -7589,22 +7525,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Технические подробности для проверки работы. В обычной поездке не нужны."
-          }
-        }
-      }
-    },
-    "Только чтение: 01xx, 09xx, 22xxxx, ATSH и информационные AT-команды. Остальное приложение не отправит." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Read-only: 01xx, 09xx, 22xxxx, ATSH and informational AT commands. The app will not send anything else."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Только чтение: 01xx, 09xx, 22xxxx, ATSH и информационные AT-команды. Остальное приложение не отправит."
           }
         }
       }
@@ -9383,22 +9303,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Не удалось собрать архив."
-          }
-        }
-      }
-    },
-    "Обычный объём" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usual volume"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Обычный объём"
           }
         }
       }
@@ -12482,6 +12386,54 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Указать вручную…"
+          }
+        }
+      }
+    },
+    "Обычный уровень" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usual level"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Обычный уровень"
+          }
+        }
+      }
+    },
+    "оценка — когда масло прогреется до %lld °C" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "assessed once the oil warms up to %lld °C"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "оценка — когда масло прогреется до %lld °C"
+          }
+        }
+      }
+    },
+    "С адаптером работает другое приложение (Car Scanner). DPF Car Monitor поставил мониторинг на паузу и вернётся, когда адаптер освободится." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Another app (Car Scanner) is using the adapter. DPF Car Monitor has paused monitoring and will resume when the adapter is free."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С адаптером работает другое приложение (Car Scanner). DPF Car Monitor поставил мониторинг на паузу и вернётся, когда адаптер освободится."
           }
         }
       }

@@ -1725,36 +1725,11 @@ struct DiagnosticsView: View {
     @ObservedObject var model: ProbeModel
 
     var body: some View {
-        // Журнал — сверху; живых счётчиков и ленты событий нет (решение владельца 12.12.2026): экран неподвижен,
-        // всё это и так пишется в журнал.
+        // Только журнал (решения владельца 12.12.2026): живых счётчиков и ленты событий нет — всё это и так
+        // пишется в журнал; «Работы в фоне» и «Команд опроса» тоже нет — команды задаёт профиль машины.
         Form {
             Group {
                 LogExportSection(model: model)
-
-                Section {
-                    Text("Без пауз: следующий запрос — сразу после ответа адаптера. Ответы приходят по Bluetooth и будят приложение — так оно работает в фоне. Машину заглушили — приложение сразу засыпает (адаптер остался на связи при выключенном зажигании — опрос блоков прекращается, 5 минут ждём запуска); завели — iOS сама подключает адаптер и будит его.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                } header: {
-                    Text("Работа в фоне")
-                }
-
-                Section {
-                    TextEditor(text: $model.commandsText)
-                        .font(.body.monospaced())
-                        .frame(minHeight: 90)
-                        .autocorrectionDisabled()
-                        .textInputAutocapitalization(.characters)
-                        .disabled(model.running)
-                    ForEach(model.commandProblems, id: \.self) { p in
-                        Text(p).foregroundStyle(.red).font(.footnote)
-                    }
-                    Button("Вернуть команды по умолчанию") { model.commandsText = ProbeModel.defaultPollText }
-                        .disabled(model.running)
-                } header: {
-                    Text("Команды опроса")
-                } footer: {
-                    Text("Только чтение: 01xx, 09xx, 22xxxx, ATSH и информационные AT-команды. Остальное приложение не отправит.")
-                }
 
             }
             .listRowInsets(CardInset.rowInsets)
