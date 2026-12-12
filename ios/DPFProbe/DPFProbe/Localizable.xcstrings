@@ -323,22 +323,6 @@
         }
       }
     },
-    "%lld мин %lld с назад" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld min %lld s ago"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld мин %lld с назад"
-          }
-        }
-      }
-    },
     "%lld мин назад" : {
       "localizations" : {
         "en" : {
@@ -367,22 +351,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld об/мин"
-          }
-        }
-      }
-    },
-    "%lld с назад" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld s ago"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld с назад"
           }
         }
       }
@@ -431,22 +399,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld ч назад"
-          }
-        }
-      }
-    },
-    "%lld, максимум %lld с" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld, max %lld s"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld, максимум %lld с"
           }
         }
       }
@@ -4665,22 +4617,6 @@
         }
       }
     },
-    "Обрывов связи" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Disconnects"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Обрывов связи"
-          }
-        }
-      }
-    },
     "Объём" : {
       "localizations" : {
         "en" : {
@@ -5017,22 +4953,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ответили: %lld"
-          }
-        }
-      }
-    },
-    "Ответов / ошибок" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Replies / errors"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ответов / ошибок"
           }
         }
       }
@@ -5977,38 +5897,6 @@
         }
       }
     },
-    "Последний ответ" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last reply"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Последний ответ"
-          }
-        }
-      }
-    },
-    "Последний ответ: %@" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last reply: %@"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Последний ответ: %@"
-          }
-        }
-      }
-    },
     "Последняя регенерация" : {
       "localizations" : {
         "en" : {
@@ -6427,22 +6315,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Прожиг не идёт, фильтр понемногу накапливает сажу."
-          }
-        }
-      }
-    },
-    "Пропусков опроса" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Polling gaps"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Пропусков опроса"
           }
         }
       }
@@ -6995,22 +6867,6 @@
         }
       }
     },
-    "Сбросить счётчики" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Reset counters"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Сбросить счётчики"
-          }
-        }
-      }
-    },
     "свёрнут" : {
       "localizations" : {
         "en" : {
@@ -7475,22 +7331,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Стандарт OBD"
-          }
-        }
-      }
-    },
-    "Статистика" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Statistics"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Статистика"
           }
         }
       }
@@ -9591,22 +9431,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Период"
-          }
-        }
-      }
-    },
-    "Последние события" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Recent events"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Последние события"
           }
         }
       }

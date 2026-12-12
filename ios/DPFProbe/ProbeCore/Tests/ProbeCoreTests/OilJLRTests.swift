@@ -111,22 +111,73 @@ final class OilJLRTests: XCTestCase {
     }
 
     /// Блок ответил «обороты 0», а на сам замер промолчал (на просыпании ответы чередуются с NO DATA) —
-    /// ещё попытки, всего три. «Рано», «не готов» и «уже сохранён» — без повтора.
-    func testAutoWatchRetriesOnlyNoAnswer() {
+    /// ещё попытки, всего три, не чаще раза в 5 с. «Рано» и «уже сохранён» — без повтора.
+    func testAutoWatchRetriesNoAnswer() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
         var w = OilJLR.AutoWatch()
-        for _ in 0..<(OilJLR.AutoWatch.maxAttempts - 1) {
-            XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .decide)
-            w.noteResult(.noAnswer)
+        var t = t0
+        for _ in 0..<OilJLR.AutoWatch.maxAttempts {
+            XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t), .decide)
+            w.noteResult(.noAnswer, now: t)
+            XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t.addingTimeInterval(1)), w.finished ? .done : .wait)
+            t = t.addingTimeInterval(OilJLR.AutoWatch.retryGapSeconds)
         }
-        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .decide)
-        w.noteResult(.noAnswer)
-        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .done)
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t), .done)
 
-        for r in [OilJLR.Result.tooEarly, .notReady, nil] {
+        for r in [OilJLR.Result.tooEarly, .saved, nil] {
             var v = OilJLR.AutoWatch()
-            XCTAssertEqual(v.noteRPM(answered: true, rpm: 0), .decide)
-            v.noteResult(r)
-            XCTAssertEqual(v.noteRPM(answered: true, rpm: 0), .done)
+            XCTAssertEqual(v.noteRPM(answered: true, rpm: 0, now: t0), .decide)
+            v.noteResult(r, now: t0)
+            XCTAssertEqual(v.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(60)), .done)
         }
+    }
+
+    /// 12.12.2026 15:30 и 18:04 (сборка 21): обороты 0, `2203E6` = 0, `015C` = 00 — датчик масла не ожил.
+    /// Попытка не тратится: ждём настоящую `015C` и мерим снова; пока ждём — сколько угодно кругов.
+    func testAutoWatchWaitsForOilSensorAfterZero() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        var w = OilJLR.AutoWatch()
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0), .decide)
+        XCTAssertFalse(w.noteOilTemp(nil))          // 015C = 00 в самом замере
+        w.noteResult(.notReady, now: t0)
+        XCTAssertTrue(w.waitingSensor)
+        XCTAssertEqual(w.attempts, 0)
+        for i in 1...60 {                            // минута с зажиганием, датчик молчит
+            XCTAssertFalse(w.noteOilTemp(nil))
+            XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(Double(i))), .wait)
+        }
+        XCTAssertTrue(w.noteOilTemp(42))             // ожил — запись в журнал
+        XCTAssertFalse(w.noteOilTemp(42))            // второй раз не пишем
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(61)), .decide)
+        w.noteResult(.saved, now: t0.addingTimeInterval(61))
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(70)), .done)
+    }
+
+    /// Датчик ожил, а уровень ещё 0 (03.12.2026 15:55: уровень пришёл через 4 с после температуры) —
+    /// повтор через 5 с, всего до трёх попыток.
+    func testAutoWatchRetriesZeroOnLiveSensor() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        var w = OilJLR.AutoWatch()
+        _ = w.noteOilTemp(80)                        // короткая стоянка: температура настоящая сразу
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0), .decide)
+        w.noteResult(.notReady, now: t0)
+        XCTAssertEqual(w.attempts, 1)
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(2)), .wait)
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(5)), .decide)
+        w.noteResult(.notReady, now: t0.addingTimeInterval(5))
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(10)), .decide)
+        w.noteResult(.notReady, now: t0.addingTimeInterval(10))
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(15)), .done)
+    }
+
+    /// Завели, пока ждали датчик, — замера нет (на работающем двигателе уровень по JLR не мерят).
+    func testAutoWatchStopsWaitingSensorOnStart() {
+        let t0 = Date(timeIntervalSince1970: 1_000_000)
+        var w = OilJLR.AutoWatch()
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0), .decide)
+        w.noteResult(.notReady, now: t0)
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 780, now: t0.addingTimeInterval(7)), .done)
+        XCTAssertFalse(w.noteOilTemp(66))
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0, now: t0.addingTimeInterval(20)), .done)
     }
 }

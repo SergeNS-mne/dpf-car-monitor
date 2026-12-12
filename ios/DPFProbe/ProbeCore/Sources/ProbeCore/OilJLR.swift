@@ -91,9 +91,15 @@ public enum OilJLR {
     /// 1–50 с). До сборки 21 решение принималось по первому `010C` и терялось молча. Теперь решение — по первому
     /// ответу «обороты 0» за всё подключение; двигатель работает — замера нет до следующего подключения.
     /// Блок не ответил на сам замер (`no_answer`) — ещё попытка, всего до `maxAttempts`.
+    ///
+    /// Ожидание датчика масла (с 12.12.2026, сборка 22). Сборка 21, 12.12 в 15:30 и 18:04: блок ответил «обороты 0»,
+    /// но `2203E6` = 0 и `015C` = 00 — датчик масла ещё не ожил. По журналам 24.11–12.12 `015C` сразу после пробуждения
+    /// блока всегда 00 и становится настоящей позже (03.12 в 13:48 — за 14 с до пуска при оборотах 0). Поэтому после
+    /// `not_ready` попытка не тратится: ждём, пока `015C` станет настоящей (`noteOilTemp`), и мерим снова — не раньше
+    /// чем через `retryGapSeconds` после прошлой попытки (03.12 в 15:55 уровень пришёл через 4 с после температуры).
     public struct AutoWatch: Equatable, Sendable {
         public enum Step: Equatable, Sendable {
-            /// Блок ещё не ответил на обороты — ждём следующего `010C`.
+            /// Блок ещё не ответил на обороты или датчик масла не ожил — ждём следующего `010C`.
             case wait
             /// Обороты 0 — принять решение (`autoDecision`).
             case decide
@@ -101,26 +107,48 @@ public enum OilJLR {
             case done
         }
 
+        /// Попыток с ответом блока (`no_answer` и `not_ready` на ожившем датчике) за подключение.
         public static let maxAttempts = 3
+        /// Не чаще одной попытки за столько секунд, пока датчик ожил, а уровень ещё 0.
+        public static let retryGapSeconds: TimeInterval = 5
         public private(set) var finished = false
         public private(set) var attempts = 0
+        /// Блок ответил 0, датчик масла ещё не ожил (`015C` = 00) — ждём `noteOilTemp`.
+        public private(set) var waitingSensor = false
+        /// `015C` стала настоящей температурой при оборотах 0 — датчик ожил.
+        public private(set) var sensorAlive = false
+        public private(set) var lastAttemptAt: Date?
         /// Отметка «ждём блок» уже записана в журнал (`oil_level_jlr_wait`) — один раз на подключение.
         public var waitLogged = false
 
         public init() {}
 
         /// Ответ на `010C`: `answered` — блок ответил, `rpm` — обороты из этого ответа.
-        public mutating func noteRPM(answered: Bool, rpm: Double?) -> Step {
+        public mutating func noteRPM(answered: Bool, rpm: Double?, now: Date = Date()) -> Step {
             guard !finished else { return .done }
             guard answered, let rpm else { return .wait }
             guard rpm < EngineStopDetector.stoppedBelowRPM else { finished = true; return .done }
+            if waitingSensor && !sensorAlive { return .wait }
+            if let last = lastAttemptAt, now.timeIntervalSince(last) < Self.retryGapSeconds { return .wait }
             return .decide
         }
 
-        /// Итог попытки: nil — замер не делался (рано, уже сохранён). Новая попытка — только если блок не ответил.
-        public mutating func noteResult(_ r: Result?) {
+        /// Температура масла `015C` из круга опроса (`OilJLR.oilTemperature`: nil — нет ответа или 00).
+        /// true — датчик ожил именно сейчас, пока ждали его (для записи в журнал).
+        public mutating func noteOilTemp(_ c: Double?) -> Bool {
+            guard !finished, !sensorAlive, c != nil else { return false }
+            sensorAlive = true
+            return waitingSensor
+        }
+
+        /// Итог попытки: nil — замер не делался (рано, уже сохранён). `not_ready` до того, как датчик ожил, попытку
+        /// не тратит; `no_answer` и `not_ready` на ожившем датчике — ещё попытка, всего до `maxAttempts`.
+        public mutating func noteResult(_ r: Result?, now: Date = Date()) {
+            lastAttemptAt = now
+            if r == .notReady && !sensorAlive { waitingSensor = true; return }
             attempts += 1
-            if r != .noAnswer || attempts >= Self.maxAttempts { finished = true }
+            let retry = r == .noAnswer || r == .notReady
+            if !retry || attempts >= Self.maxAttempts { finished = true }
         }
     }
 

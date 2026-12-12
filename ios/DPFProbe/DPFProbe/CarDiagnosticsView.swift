@@ -556,7 +556,6 @@ enum ReportDate {
 struct ReportView: View {
     @ObservedObject var model: ProbeModel
     let reportID: UUID
-    @State private var share: ShareItem?
     @State private var confirm: ClearRequest?
     @State private var selectedCode: String?
     @State private var silentOpen = false
@@ -574,7 +573,9 @@ struct ReportView: View {
                         Section {
                             Button {
                                 if let url = ReportPDF.make(r, previous: model.previousReport(before: r.id)) {
-                                    share = ShareItem(url: url)
+                                    SharePresenter.present([url]) { activity, completed in
+                                        model.log.write("share_result", ["what": "report_pdf", "activity": activity ?? "none", "completed": completed])
+                                    }
                                 }
                             } label: {
                                 HStack(spacing: 8) {
@@ -628,7 +629,6 @@ struct ReportView: View {
                 }
                 .navigationTitle(Text(verbatim: ReportDate.title(r.date)))
                 .navigationBarTitleDisplayMode(.inline)
-                .sheet(item: $share) { ActivitySheet(items: [$0.url]) }
                 .sheet(item: $confirm) { req in
                     ConfirmPanel(title: req.title,
                                  status: (model.clearConditionText, model.canClearCodes),
@@ -962,11 +962,6 @@ private struct ClearRequest: Identifiable {
     var blockCount = 0
 }
 
-private struct ShareItem: Identifiable {
-    let id = UUID()
-    let url: URL
-}
-
 /// Код ошибки: код, расшифровка, состояние (ⓘ — что значит). Нажатие на строку раскрывает действия под ней
 /// (`CodeActionsRow`): найти в интернете, скопировать, игнорировать, удалить.
 private struct CodeRow: View {
@@ -1229,14 +1224,7 @@ private struct NoteEditor: View {
     }
 }
 
-/// Системное окно «Поделиться» для файла PDF.
-private struct ActivitySheet: UIViewControllerRepresentable {
-    let items: [Any]
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
-}
+
 
 
 /// Строка под VIN: «Land Rover Range Rover Sport (L494) · 2017» (остальное — в расшифровке по знакам).

@@ -1651,11 +1651,8 @@ private struct LogExportSection: View {
     @ObservedObject var model: ProbeModel
     @State private var period: LogPeriod = .lastTrip
     @State private var building = false
-    @State private var archive: ShareFile?
     @State private var failed: LocalizedStringKey?
     @State private var usage = EventLog.usage()
-
-    struct ShareFile: Identifiable { let url: URL; var id: String { url.path } }
 
     var body: some View {
         Section {
@@ -1680,7 +1677,13 @@ private struct LogExportSection: View {
             Text("В архиве: исходный журнал, таблицы опроса и «Состояния» (CSV — открываются в Numbers и Excel) и сводка поездок. Журнал хранится 30 дней, поездки с активной регенерацией — 90. Инструкция для ИИ-агента — файл с описанием каждого показателя: отправьте его в чат вместе с архивом.")
         }
         .onAppear { usage = EventLog.usage() }
-        .sheet(item: $archive) { f in ActivityShareSheet(items: [f.url]) }
+    }
+
+    /// Окно «Поделиться» — через UIKit (`SharePresenter`); куда отправили — в журнал (`share_result`).
+    private func share(_ url: URL, what: String) {
+        SharePresenter.present([url]) { activity, completed in
+            model.log.write("share_result", ["what": what, "activity": activity ?? "none", "completed": completed])
+        }
     }
 
     private func shareGuide() {
@@ -1688,7 +1691,7 @@ private struct LogExportSection: View {
         do {
             let url = try LogExport.agentGuideFile()
             model.log.write("agent_guide_shared", ["log_format": LogFormat.version])
-            archive = ShareFile(url: url)
+            share(url, what: "agent_guide")
         } catch {
             failed = "Не удалось подготовить инструкцию."
         }
@@ -1708,7 +1711,7 @@ private struct LogExportSection: View {
             case .success(let url):
                 let size = (try? url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0
                 model.log.write("log_export_done", ["period": p.rawValue, "bytes": size])
-                archive = ShareFile(url: url)
+                share(url, what: "log_archive")
             case .failure(let e):
                 model.log.write("log_export_failed", ["period": p.rawValue, "error": "\(e)"])
                 failed = (e as? LogExport.Failure) == .nothingToExport
@@ -1718,21 +1721,16 @@ private struct LogExportSection: View {
     }
 }
 
-/// Системное окно «Поделиться».
-private struct ActivityShareSheet: UIViewControllerRepresentable {
-    let items: [Any]
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: items, applicationActivities: nil)
-    }
-    func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
-}
-
 struct DiagnosticsView: View {
     @ObservedObject var model: ProbeModel
 
     var body: some View {
+        // Журнал — сверху; живых счётчиков и ленты событий нет (решение владельца 12.12.2026): экран неподвижен,
+        // всё это и так пишется в журнал.
         Form {
             Group {
+                LogExportSection(model: model)
+
                 Section {
                     Text("Без пауз: следующий запрос — сразу после ответа адаптера. Ответы приходят по Bluetooth и будят приложение — так оно работает в фоне. Машину заглушили — приложение сразу засыпает (адаптер остался на связи при выключенном зажигании — опрос блоков прекращается, 5 минут ждём запуска); завели — iOS сама подключает адаптер и будит его.")
                         .font(.footnote).foregroundStyle(.secondary)
@@ -1758,31 +1756,6 @@ struct DiagnosticsView: View {
                     Text("Только чтение: 01xx, 09xx, 22xxxx, ATSH и информационные AT-команды. Остальное приложение не отправит.")
                 }
 
-                Section("Статистика") {
-                    TimelineView(.periodic(from: .now, by: 1)) { ctx in
-                        LabeledContent("Последний ответ", value: age(model.lastSuccessAt, now: ctx.date))
-                    }
-                    LabeledContent("Ответов / ошибок", value: "\(model.samples) / \(model.failures)")
-                    LabeledContent("Пропусков опроса", value: String(localized: "\(model.gaps), максимум \(Int(model.maxGap)) с"))
-                    LabeledContent("Обрывов связи", value: "\(model.disconnects)")
-                    if !model.adapterInfo.isEmpty {
-                        LabeledContent("Адаптер", value: model.adapterInfo)
-                    }
-                    if !model.lastRaw.isEmpty {
-                        Text("Последний ответ: \(model.lastRaw)")
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                    }
-                    Button("Сбросить счётчики") { model.resetCounters() }
-                }
-
-                LogExportSection(model: model)
-
-                Section("Последние события") {
-                    ForEach(Array(model.recent.prefix(60).enumerated()), id: \.offset) { _, line in
-                        Text(line).font(.caption2.monospaced()).lineLimit(3)
-                    }
-                }
             }
             .listRowInsets(CardInset.rowInsets)
             .alignmentGuide(.listRowSeparatorTrailing) { $0[.trailing] }
@@ -1790,12 +1763,6 @@ struct DiagnosticsView: View {
         .contentMargins(.horizontal, CardInset.margin, for: .scrollContent)
         .navigationTitle("Служебное")
         .navigationBarTitleDisplayMode(.inline)
-    }
-
-    private func age(_ t: Date?, now: Date) -> String {
-        guard let t else { return "—" }
-        let s = Int(now.timeIntervalSince(t))
-        return s < 60 ? String(localized: "\(s) с назад") : String(localized: "\(s / 60) мин \(s % 60) с назад")
     }
 }
 

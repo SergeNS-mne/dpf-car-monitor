@@ -121,10 +121,8 @@ private struct RegenTimer: View {
 struct ProbeLiveActivity: Widget {
     var body: some WidgetConfiguration {
         ActivityConfiguration(for: ProbeActivityAttributes.self) { context in
-            LockScreenView(state: context.state, stale: context.isStale)
+            FamilyView(state: context.state, stale: context.isStale)
                 .environment(\.locale, context.state.locale)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
                 .activityBackgroundTint(Color.black.opacity(0.6))
                 .activitySystemActionForegroundColor(.white)
         } dynamicIsland: { context in
@@ -206,6 +204,120 @@ struct ProbeLiveActivity: Widget {
                 Image(systemName: stale ? "exclamationmark.triangle.fill" : s.symbol)
                     .foregroundStyle(tint)
             }
+        }
+        // Свой вид для CarPlay (и Apple Watch): без него CarPlay показывает свёрнутый Dynamic Island — значок и одно
+        // число (замечание владельца 12.12.2026 по фото тестировщика).
+        .supplementalActivityFamilies([.small])
+    }
+}
+
+/// Экран блокировки — обычный вид; маленькое окно (CarPlay, Apple Watch) — `CarPlayPlate`.
+private struct FamilyView: View {
+    let state: ProbeActivityAttributes.ContentState
+    let stale: Bool
+    @Environment(\.activityFamily) private var family
+
+    var body: some View {
+        if family == .small {
+            CarPlayPlate(state: state, stale: stale)
+        } else {
+            LockScreenView(state: state, stale: stale)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+        }
+    }
+}
+
+/// Плашка в CarPlay (макет `design/carplay_plate_mockup.html`, утверждён владельцем 12.12.2026): строка состояния
+/// и три числа — сажа, заполнение, пробег с регенерации (во время активной — пробег цикла, как на главном экране).
+/// Перепада нет (решение владельца). Окно по HIG 170–240 × 78–100 pt; система растягивает его на всю плитку,
+/// поэтому числа разнесены по ширине. Нажатий в CarPlay нет — только показ.
+private struct CarPlayPlate: View {
+    let state: ProbeActivityAttributes.ContentState
+    let stale: Bool
+    private typealias S = ProbeActivityAttributes.ContentState
+
+    /// Нет свежих данных или связи — последние числа серым, строка состояния оранжевая.
+    private var dim: Bool { stale || !state.ok }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            status
+            Spacer(minLength: 0)
+            HStack(alignment: .lastTextBaseline) {
+                cell(state.sootNumberCompact, unit: "г", long: Text("сажа"), short: Text("сажа"), align: .leading)
+                Spacer(minLength: 4)
+                cell(state.percentNumber, unit: "%", long: Text("заполнение"), short: Text("заполн."), align: .center)
+                Spacer(minLength: 4)
+                cell(state.kmSinceRegen.map(S.km) ?? "—", unit: "км",
+                     long: state.active ? Text("пробег цикла") : Text("с регенерации"),
+                     short: state.active ? Text("цикл") : Text("с регенер."), align: .trailing)
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var status: some View {
+        HStack(spacing: 5) {
+            Image(systemName: dim ? "exclamationmark.triangle.fill" : state.symbol)
+            Group {
+                if stale {
+                    Text("Нет данных")
+                } else if !state.ok {
+                    Text(verbatim: state.linkText)   // уже переведён приложением
+                } else {
+                    switch state.regenCode {
+                    case 0: Text("Нет регенерации")
+                    case 1: Text("Пассивная")
+                    case 2: Text("Регенерация")
+                    default: Text(verbatim: state.regenText)
+                    }
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            Spacer(minLength: 4)
+            if stale {
+                // Сколько нет ответа: «4 мин» — тикает само.
+                Text(state.updatedAt, style: .relative)
+                    .font(.system(size: 13, weight: .semibold))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.6)
+                    .multilineTextAlignment(.trailing)
+            } else if state.ok, state.inRegen, let start = state.regenStart {
+                Text(timerInterval: start...Date.distantFuture, countsDown: false)
+                    .monospacedDigit()
+                    .multilineTextAlignment(.trailing)
+                    .frame(maxWidth: 60, alignment: .trailing)
+            }
+        }
+        .font(.system(size: 15, weight: .bold))
+        .foregroundStyle(dim ? .orange : state.tint)
+    }
+
+    private func cell(_ value: String, unit: LocalizedStringKey, long: Text, short: Text,
+                      align: HorizontalAlignment) -> some View {
+        VStack(alignment: align, spacing: 1) {
+            HStack(alignment: .firstTextBaseline, spacing: 2) {
+                Text(value).font(.system(size: 22, weight: .bold)).monospacedDigit()
+                if value != "—" {
+                    Text(unit).font(.system(size: 13, weight: .semibold))
+                }
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.6)
+            .foregroundStyle(dim ? Color.white.opacity(0.45) : .white)
+            // Подпись: полная, а в узком окне (170 pt) — короткая.
+            ViewThatFits(in: .horizontal) {
+                long
+                short
+            }
+            .font(.system(size: 11))
+            .foregroundStyle(.white.opacity(0.6))
+            .lineLimit(1)
         }
     }
 }

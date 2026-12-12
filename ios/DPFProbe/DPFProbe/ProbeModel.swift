@@ -56,7 +56,6 @@ final class ProbeModel: ObservableObject {
     @Published private(set) var disconnects = 0
     @Published private(set) var adapterInfo = ""
     @Published private(set) var commandProblems: [String] = []
-    @Published private(set) var recent: [String] = []
     @Published private(set) var message = ""
     /// Машина заглушена: адаптер пропал сразу после «обороты 0, скорость 0» (`EngineStopDetector`)
     /// или адаптера нет дольше `parkAfter`. Плашка закрыта, приложение засыпает;
@@ -589,11 +588,6 @@ final class ProbeModel: ObservableObject {
         speaker.onEvent = sink
         activity.onEvent = sink
         link.onConnectionEvent = { [weak self] connected in self?.otherAppConnectionEvent(connected) }
-        log.onLine = { [weak self] line in
-            guard let self else { return }
-            recent.insert(line, at: 0)
-            if recent.count > 150 { recent.removeLast(recent.count - 150) }
-        }
         speaker.onNotificationsStatus = { [weak self] allowed in self?.notificationsAllowed = allowed }
         link.onState = { [weak self] s in self?.linkStateChanged(s) }
         link.onData = { [weak self] d in self?.elm.receive(d) }
@@ -1102,6 +1096,15 @@ final class ProbeModel: ObservableObject {
         if logIt { log.write("demo_loaded", ["kind": kind]) }
     }
 
+    /// Модель iPhone, как её называет iOS: «iPhone17,2» (16 Pro Max).
+    static var deviceModel: String {
+        var u = utsname()
+        uname(&u)
+        return withUnsafeBytes(of: &u.machine) { raw in
+            String(decoding: raw.prefix { $0 != 0 }, as: UTF8.self)
+        }
+    }
+
     func appLaunched(restoredCentrals: [String], launchedInBackground: Bool) {
         loadDemoIfRequested()
         log.write("app_launch", [
@@ -1109,6 +1112,12 @@ final class ProbeModel: ObservableObject {
             "launched_in_background": launchedInBackground,
             "mode": Self.pollModeName,
             "was_running": defaults.bool(forKey: "wasRunning"),
+            // Телефон и размер текста (12.12.2026): по скриншотам тестировщика не было видно, маленький ли у него
+            // экран или увеличен текст. Без имени владельца и идентификаторов — только модель и настройки экрана.
+            "device": Self.deviceModel,
+            "ios": UIDevice.current.systemVersion,
+            "text_size": UIApplication.shared.preferredContentSizeCategory.rawValue,
+            "screen_pt": Int(UIScreen.main.bounds.width),
         ])
         if let p = vehicleProfile {
             log.write("profile_loaded", ["id": p.id, "groups": p.groups.count,
@@ -2115,7 +2124,7 @@ final class ProbeModel: ObservableObject {
         let standing = OilJLR.standingMinutes(lastEngineOffAt: stop.date, now: now)
         var f: [String: Any] = ["rpm": Int(rpmNow), "standing_min": standing ?? -1, "stop_exact": stop.exact,
                                 "wait_s": oilJLRConnectedAt.map { Int(now.timeIntervalSince($0)) } ?? -1,
-                                "attempt": oilJLRWatch.attempts + 1]
+                                "attempt": oilJLRWatch.attempts + 1, "sensor_alive": oilJLRWatch.sensorAlive]
         switch decision {
         case .alreadySaved:
             oilJLRWatch.noteResult(nil)
@@ -2154,6 +2163,7 @@ final class ProbeModel: ObservableObject {
         f["raw_03F2"] = raw["2203F2"] ?? ""
         f["oil_c"] = oil ?? -99
         log.write("oil_level_jlr", f)
+        _ = oilJLRWatch.noteOilTemp(oil)
         oilJLRWatch.noteResult(result)
         if result == .saved, let lvl = level {
             let sample = OilJLRSample(date: now, levelMM: lvl, volumeL: s.oilVolumeL, standingMin: standing, oilC: oil,
@@ -2163,6 +2173,16 @@ final class ProbeModel: ObservableObject {
             oilJLRSavedForStop = stop.date
             UserDefaults.standard.set(stop.date, forKey: "oilJLRSavedForStop")
         }
+    }
+
+    /// `015C` в круге опроса: автозамер ответил 0 и ждёт, пока датчик масла оживёт (`OilJLR.AutoWatch.noteOilTemp`).
+    /// Ожил при оборотах 0 — запись `oil_level_jlr_sensor`, на следующем `010C` замер повторяется.
+    private func oilJLRSensorCheck() {
+        guard let r = rpm, r < EngineStopDetector.stoppedBelowRPM else { return }
+        let c = OilJLR.oilTemperature(oilC)
+        guard oilJLRWatch.noteOilTemp(c), let c else { return }
+        log.write("oil_level_jlr_sensor", ["oil_c": Int(c.rounded()),
+                                           "wait_s": oilJLRConnectedAt.map { Int(Date().timeIntervalSince($0)) } ?? -1])
     }
 
     func startErrorScan() {
@@ -2965,6 +2985,7 @@ final class ProbeModel: ObservableObject {
                     if cmd == "010C", currentHeader == "ATSH7E0", r.failure != "write_failed", r.failure != "busy" {
                         await oilJLRAfterRPM(r)
                     }
+                    if cmd == "015C", currentHeader == "ATSH7E0", r.ok { oilJLRSensorCheck() }
                 }
                 // Запись не ушла — канал уже закрыт. Выходим: сессию перезапустит событие «связь готова»,
                 // иначе в режиме «без пауз» цикл крутился бы вхолостую.

@@ -164,10 +164,11 @@ private struct HealthCard: View {
                             .font(.footnote.weight(.semibold))
                             .foregroundStyle(status.color)
                     }
+                    // До двух строк: при крупном тексте строка обрезалась многоточием («до замены 4 280…»).
                     Text(summary)
                         .font(.footnote)
                         .foregroundStyle(.secondary)
-                        .lineLimit(1)
+                        .lineLimit(2)
                         .minimumScaleFactor(0.8)
                         .padding(.leading, CardInset.chevronColumn + 28)
                 }
@@ -452,10 +453,9 @@ private struct DetailRow: View {
     var color: Color? = nil
     init(_ title: LocalizedStringKey, _ value: String?, color: Color? = nil) { self.title = title; self.value = value; self.color = color }
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        TitleValueLayout {
             Text(title).font(.subheadline).foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            Text(value ?? "—").font(.subheadline.weight(.semibold)).monospacedDigit().foregroundStyle(color ?? .primary)
+            ValueLine(text: value ?? "—", color: color)
         }
     }
 }
@@ -465,10 +465,73 @@ private struct DetailRowText: View {
     let value: String?
     init(_ title: String, _ value: String?) { self.title = title; self.value = value }
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        TitleValueLayout {
             Text(title).font(.subheadline).foregroundStyle(.secondary)
-            Spacer(minLength: 8)
-            Text(value ?? "—").font(.subheadline.weight(.semibold)).monospacedDigit()
+            ValueLine(text: value ?? "—")
+        }
+    }
+}
+
+/// Значение строки подробностей: всегда одной строкой — число не разрывается («+0,» / «33»).
+private struct ValueLine: View {
+    let text: String
+    var color: Color? = nil
+    var body: some View {
+        Text(verbatim: text).font(.subheadline.weight(.semibold)).monospacedDigit()
+            .foregroundStyle(color ?? .primary)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+    }
+}
+
+/// «Название — значение» (12.12.2026, крупный шрифт у тестировщика): значение справа целиком, название переносится
+/// рядом, как раньше. Если при крупном тексте названию остаётся меньше 45 % ширины, значение уходит на строку ниже,
+/// к правому краю. При обычном шрифте строки выглядят как прежде.
+struct TitleValueLayout: Layout {
+    var spacing: CGFloat = 8
+    var minTitleShare: CGFloat = 0.45
+
+    private struct Plan { var side: Bool; var titleSize: CGSize; var valueSize: CGSize }
+
+    private func plan(_ width: CGFloat, _ subviews: Subviews) -> Plan {
+        let v = subviews[1].sizeThatFits(.unspecified)
+        let rest = width - v.width - spacing
+        if rest >= width * minTitleShare {
+            return Plan(side: true, titleSize: subviews[0].sizeThatFits(ProposedViewSize(width: rest, height: nil)), valueSize: v)
+        }
+        let vw = min(v.width, width)
+        return Plan(side: false, titleSize: subviews[0].sizeThatFits(ProposedViewSize(width: width, height: nil)),
+                    valueSize: subviews[1].sizeThatFits(ProposedViewSize(width: vw, height: nil)))
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard subviews.count == 2 else { return .zero }
+        let width = proposal.width ?? (subviews[0].sizeThatFits(.unspecified).width + spacing + subviews[1].sizeThatFits(.unspecified).width)
+        let p = plan(width, subviews)
+        if p.side {
+            let tb = subviews[0].dimensions(in: ProposedViewSize(p.titleSize))[VerticalAlignment.firstTextBaseline]
+            let vb = subviews[1].dimensions(in: ProposedViewSize(p.valueSize))[VerticalAlignment.firstTextBaseline]
+            let shift = tb - vb
+            return CGSize(width: width, height: max(p.titleSize.height, p.valueSize.height + max(shift, 0)) + max(-shift, 0))
+        }
+        return CGSize(width: width, height: p.titleSize.height + 2 + p.valueSize.height)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count == 2 else { return }
+        let p = plan(bounds.width, subviews)
+        if p.side {
+            // По первой строке текста — как HStack(alignment: .firstTextBaseline).
+            let tb = subviews[0].dimensions(in: ProposedViewSize(p.titleSize))[VerticalAlignment.firstTextBaseline]
+            let vb = subviews[1].dimensions(in: ProposedViewSize(p.valueSize))[VerticalAlignment.firstTextBaseline]
+            let shift = tb - vb
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY + max(-shift, 0)), proposal: ProposedViewSize(p.titleSize))
+            subviews[1].place(at: CGPoint(x: bounds.maxX - p.valueSize.width, y: bounds.minY + max(shift, 0)),
+                              proposal: ProposedViewSize(p.valueSize))
+        } else {
+            subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.minY), proposal: ProposedViewSize(p.titleSize))
+            subviews[1].place(at: CGPoint(x: bounds.maxX - p.valueSize.width, y: bounds.minY + p.titleSize.height + 2),
+                              proposal: ProposedViewSize(p.valueSize))
         }
     }
 }
@@ -481,16 +544,12 @@ private struct OilJLRLinkRow: View {
         NavigationLink(value: HealthRoute.oilJLR) {
             HStack(spacing: 12) {
                 VStack(alignment: .leading, spacing: 8) {
-                    HStack(alignment: .firstTextBaseline) {
+                    TitleValueLayout {
                         Text("Уровень по методике JLR")
                             .font(.subheadline)
                             .foregroundStyle(Color.accentColor)
                             .underline()
-                        Spacer(minLength: 8)
-                        Text(last.map(OilJLRText.value) ?? "—")
-                            .font(.subheadline.weight(.semibold))
-                            .monospacedDigit()
-                            .foregroundStyle(.primary)
+                        ValueLine(text: last.map(OilJLRText.value) ?? "—")
                     }
                     if let last { Caption(OilJLRText.caption(last, odometer: false)) }
                 }
@@ -535,16 +594,19 @@ private struct TargetBar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline) {
+            TitleValueLayout {
                 Text(title).font(.subheadline).foregroundStyle(.secondary)
-                Spacer(minLength: 8)
-                if let t = target, let a = actual {
-                    Text("задано \(Int(t.rounded())) · факт \(Int(a.rounded())) %")
-                        .font(.subheadline.weight(.semibold))
-                        .monospacedDigit()
-                } else {
-                    Text(verbatim: "—").font(.subheadline.weight(.semibold))
+                Group {
+                    if let t = target, let a = actual {
+                        Text("задано \(Int(t.rounded())) · факт \(Int(a.rounded())) %")
+                    } else {
+                        Text(verbatim: "—")
+                    }
                 }
+                .font(.subheadline.weight(.semibold))
+                .monospacedDigit()
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
             }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
@@ -571,10 +633,15 @@ private struct CylinderBar: View {
     let number: Int
     let value: Double
     let limit: Double
+    /// Ширины колонок растут вместе с размером текста iPhone (12.12.2026: при крупном тексте «+0,33» не влезало в 48 pt
+    /// и разрывалось на две строки). Одинаковые во всех строках — числа стоят ровно друг под другом.
+    @ScaledMetric(relativeTo: .subheadline) private var numberWidth: CGFloat = 14
+    @ScaledMetric(relativeTo: .subheadline) private var valueWidth: CGFloat = 48
 
     var body: some View {
         HStack(spacing: 8) {
-            Text("\(number)").font(.subheadline.weight(.semibold)).monospacedDigit().frame(width: 14)
+            Text("\(number)").font(.subheadline.weight(.semibold)).monospacedDigit()
+                .lineLimit(1).fixedSize().frame(width: numberWidth)
             GeometryReader { g in
                 let half = g.size.width / 2
                 let w = min(abs(value) / limit, 1) * half
@@ -590,7 +657,9 @@ private struct CylinderBar: View {
             Text(value.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always())))
                 .font(.subheadline.weight(.semibold))
                 .monospacedDigit()
-                .frame(width: 48, alignment: .trailing)
+                .lineLimit(1)
+                .fixedSize()
+                .frame(width: valueWidth, alignment: .trailing)
         }
     }
 }
