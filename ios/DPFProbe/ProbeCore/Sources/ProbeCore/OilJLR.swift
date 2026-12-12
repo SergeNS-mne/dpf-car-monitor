@@ -8,8 +8,8 @@ import Foundation
 /// показывает сохранённое в блоке среднее; `2203E6` — скорее живой («фактический») уровень, как сервисный режим.
 /// Поэтому мерить можно и утром на холодном масле: у каждого замера хранится температура масла.
 ///
-/// Автозамер: адаптер подключился, обороты 0, с остановки двигателя 15 мин и больше — сразу, до круга опроса, один раз
-/// `2203E6` + `2203F2` + `015C`. Одна попытка на подключение, один сохранённый замер на стоянку.
+/// Автозамер: адаптер подключился, блок ответил «обороты 0» (сразу или позже — `AutoWatch`), с остановки двигателя
+/// 15 мин и больше — один раз `2203E6` + `2203F2` + `015C`. Один сохранённый замер на стоянку.
 public struct OilJLRSample: Codable, Equatable, Sendable {
     public var date: Date
     /// Уровень, мм (`2203E6`, байт A).
@@ -84,6 +84,44 @@ public enum OilJLR {
         case tooEarly(minutes: Int)
         /// За эту стоянку замер уже сохранён.
         case alreadySaved
+    }
+
+    /// Ожидание блока двигателя в течение подключения (с 12.12.2026). На зажигании без пуска блок первые 4–50 с
+    /// отвечает на `010C` «CAN ERROR» / «NO DATA» (журналы 24.11–12.12.2026: 11 таких подключений, «обороты 0» — через
+    /// 1–50 с). До сборки 21 решение принималось по первому `010C` и терялось молча. Теперь решение — по первому
+    /// ответу «обороты 0» за всё подключение; двигатель работает — замера нет до следующего подключения.
+    /// Блок не ответил на сам замер (`no_answer`) — ещё попытка, всего до `maxAttempts`.
+    public struct AutoWatch: Equatable, Sendable {
+        public enum Step: Equatable, Sendable {
+            /// Блок ещё не ответил на обороты — ждём следующего `010C`.
+            case wait
+            /// Обороты 0 — принять решение (`autoDecision`).
+            case decide
+            /// В этом подключении замер больше не нужен.
+            case done
+        }
+
+        public static let maxAttempts = 3
+        public private(set) var finished = false
+        public private(set) var attempts = 0
+        /// Отметка «ждём блок» уже записана в журнал (`oil_level_jlr_wait`) — один раз на подключение.
+        public var waitLogged = false
+
+        public init() {}
+
+        /// Ответ на `010C`: `answered` — блок ответил, `rpm` — обороты из этого ответа.
+        public mutating func noteRPM(answered: Bool, rpm: Double?) -> Step {
+            guard !finished else { return .done }
+            guard answered, let rpm else { return .wait }
+            guard rpm < EngineStopDetector.stoppedBelowRPM else { finished = true; return .done }
+            return .decide
+        }
+
+        /// Итог попытки: nil — замер не делался (рано, уже сохранён). Новая попытка — только если блок не ответил.
+        public mutating func noteResult(_ r: Result?) {
+            attempts += 1
+            if r != .noAnswer || attempts >= Self.maxAttempts { finished = true }
+        }
     }
 
     public static func autoDecision(rpm: Double?, stop: Date?, now: Date, savedForStop: Date?) -> AutoDecision? {

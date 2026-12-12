@@ -91,4 +91,42 @@ final class OilJLRTests: XCTestCase {
         XCTAssertFalse(OilStartLevel.shouldRecord(levelMM: 136, lastRecordAt: t0, now: t0.addingTimeInterval(4)))
         XCTAssertTrue(OilStartLevel.shouldRecord(levelMM: 140, lastRecordAt: t0, now: t0.addingTimeInterval(7 * 60)))
     }
+
+    /// 12.12.2026 12:35: адаптер на зажигании, первый `010C` — CAN ERROR, «обороты 0» — через 18 с.
+    /// До сборки 21 попытка тратилась на первый ответ и пропадала молча.
+    func testAutoWatchWaitsForECUToWake() {
+        var w = OilJLR.AutoWatch()
+        XCTAssertEqual(w.noteRPM(answered: false, rpm: nil), .wait)
+        XCTAssertEqual(w.noteRPM(answered: false, rpm: nil), .wait)
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .decide)
+        w.noteResult(.saved)
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .done)
+    }
+
+    /// Двигатель уже работает при подключении (обычная поездка) — замера нет до следующего подключения.
+    func testAutoWatchStopsWhenEngineRuns() {
+        var w = OilJLR.AutoWatch()
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 770), .done)
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .done)
+    }
+
+    /// Блок ответил «обороты 0», а на сам замер промолчал (на просыпании ответы чередуются с NO DATA) —
+    /// ещё попытки, всего три. «Рано», «не готов» и «уже сохранён» — без повтора.
+    func testAutoWatchRetriesOnlyNoAnswer() {
+        var w = OilJLR.AutoWatch()
+        for _ in 0..<(OilJLR.AutoWatch.maxAttempts - 1) {
+            XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .decide)
+            w.noteResult(.noAnswer)
+        }
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .decide)
+        w.noteResult(.noAnswer)
+        XCTAssertEqual(w.noteRPM(answered: true, rpm: 0), .done)
+
+        for r in [OilJLR.Result.tooEarly, .notReady, nil] {
+            var v = OilJLR.AutoWatch()
+            XCTAssertEqual(v.noteRPM(answered: true, rpm: 0), .decide)
+            v.noteResult(r)
+            XCTAssertEqual(v.noteRPM(answered: true, rpm: 0), .done)
+        }
+    }
 }

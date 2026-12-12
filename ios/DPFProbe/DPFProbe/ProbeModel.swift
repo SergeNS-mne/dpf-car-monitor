@@ -179,6 +179,10 @@ final class ProbeModel: ObservableObject {
     private var lastEngineRunSeenAt: Date? = UserDefaults.standard.object(forKey: "lastEngineRunSeenAt") as? Date
     /// Остановка, за которую замер уже сохранён: один замер на стоянку.
     private var oilJLRSavedForStop: Date? = UserDefaults.standard.object(forKey: "oilJLRSavedForStop") as? Date
+    /// Автозамер в этом подключении: ждём, пока блок двигателя ответит «обороты 0» (`OilJLR.AutoWatch`).
+    private var oilJLRWatch = OilJLR.AutoWatch()
+    /// Когда адаптер настроен в этом подключении — `wait_s` у `oil_level_jlr`.
+    private var oilJLRConnectedAt: Date?
 
     /// В этом подключении приложение видело двигатель заглушённым (обороты 0 или блок молчит на 010C).
     private var engineOffSeen = false
@@ -2074,27 +2078,53 @@ final class ProbeModel: ObservableObject {
     // MARK: Уровень масла по методике JLR — автозамер
 
     /// Сразу после настройки адаптера, до круга опроса: на зажигании без пуска адаптер живёт 6–30 с (журналы 05.12.2026).
-    /// Обороты 0 и с остановки 15 мин и больше — один раз `2203E6`, `2203F2`, `015C`. Возвращает выставленный адрес блока.
+    /// Первый `010C` под адресом двигателя; ответ разбирает `oilJLRAfterRPM`. Возвращает выставленный адрес блока.
     private func autoOilJLR() async -> String? {
         guard !demo, !onEmulator, running, !Task.isCancelled else { return nil }
         let h = await elm.send("ATSH7E0")
         guard h.ok else { return nil }
         let r = await elm.send("010C")
         record(r, isPoll: true)
-        guard r.ok, let rpmNow = rpm else { return "ATSH7E0" }
+        await oilJLRAfterRPM(r)
+        return "ATSH7E0"
+    }
+
+    /// Ответ на `010C` под адресом двигателя (до круга опроса и в каждом круге, пока решение не принято — `OilJLR.AutoWatch`).
+    /// На зажигании без пуска блок просыпается через 4–50 с после адаптера (журналы 24.11–12.12.2026), поэтому
+    /// решение — по первому ответу «обороты 0» за подключение. Обороты 0 и с остановки 15 мин и больше —
+    /// один раз `2203E6`, `2203F2`, `015C`; адрес блока не меняется.
+    private func oilJLRAfterRPM(_ r: ELMSession.Result) async {
+        guard !demo, !onEmulator, running, !Task.isCancelled else { return }
+        switch oilJLRWatch.noteRPM(answered: r.ok, rpm: r.ok ? rpm : nil) {
+        case .done:
+            return
+        case .wait:
+            if !oilJLRWatch.waitLogged {
+                oilJLRWatch.waitLogged = true
+                log.write("oil_level_jlr_wait", ["status": r.failure ?? r.reply?.status.rawValue ?? "?"])
+            }
+            return
+        case .decide:
+            break
+        }
+        guard let rpmNow = rpm else { return }
         let now = Date()
         let stop = OilJLR.stopMoment(lastEngineOffAt: lastEngineOffAt, lastRunSeenAt: lastEngineRunSeenAt)
         guard let decision = OilJLR.autoDecision(rpm: rpmNow, stop: stop.date, now: now, savedForStop: oilJLRSavedForStop)
-        else { return "ATSH7E0" }
+        else { oilJLRWatch.noteResult(nil); return }
         let standing = OilJLR.standingMinutes(lastEngineOffAt: stop.date, now: now)
-        var f: [String: Any] = ["rpm": Int(rpmNow), "standing_min": standing ?? -1, "stop_exact": stop.exact]
+        var f: [String: Any] = ["rpm": Int(rpmNow), "standing_min": standing ?? -1, "stop_exact": stop.exact,
+                                "wait_s": oilJLRConnectedAt.map { Int(now.timeIntervalSince($0)) } ?? -1,
+                                "attempt": oilJLRWatch.attempts + 1]
         switch decision {
         case .alreadySaved:
-            return "ATSH7E0"
+            oilJLRWatch.noteResult(nil)
+            return
         case .tooEarly:
             f["result"] = OilJLR.Result.tooEarly.rawValue
             log.write("oil_level_jlr", f)
-            return "ATSH7E0"
+            oilJLRWatch.noteResult(.tooEarly)
+            return
         case .measure:
             break
         }
@@ -2124,6 +2154,7 @@ final class ProbeModel: ObservableObject {
         f["raw_03F2"] = raw["2203F2"] ?? ""
         f["oil_c"] = oil ?? -99
         log.write("oil_level_jlr", f)
+        oilJLRWatch.noteResult(result)
         if result == .saved, let lvl = level {
             let sample = OilJLRSample(date: now, levelMM: lvl, volumeL: s.oilVolumeL, standingMin: standing, oilC: oil,
                                       odometerKm: health.odometerKm, stopExact: stop.date == nil ? nil : stop.exact)
@@ -2132,7 +2163,6 @@ final class ProbeModel: ObservableObject {
             oilJLRSavedForStop = stop.date
             UserDefaults.standard.set(stop.date, forKey: "oilJLRSavedForStop")
         }
-        return "ATSH7E0"
     }
 
     func startErrorScan() {
@@ -2901,6 +2931,9 @@ final class ProbeModel: ObservableObject {
         }
 
         // Уровень масла по JLR — до круга опроса: на зажигании адаптер может уснуть через несколько секунд.
+        // Блок не ответил — решение по первому «обороты 0» в круге опроса (`oilJLRAfterRPM`).
+        oilJLRWatch = OilJLR.AutoWatch()
+        oilJLRConnectedAt = Date()
         var currentHeader: String? = await autoOilJLR()
         var cycleIndex = 0
         while running && !Task.isCancelled {
@@ -2929,6 +2962,9 @@ final class ProbeModel: ObservableObject {
                     if skipUntilHeader { continue }
                     r = await elm.send(cmd)
                     record(r, isPoll: true)
+                    if cmd == "010C", currentHeader == "ATSH7E0", r.failure != "write_failed", r.failure != "busy" {
+                        await oilJLRAfterRPM(r)
+                    }
                 }
                 // Запись не ушла — канал уже закрыт. Выходим: сессию перезапустит событие «связь готова»,
                 // иначе в режиме «без пауз» цикл крутился бы вхолостую.
