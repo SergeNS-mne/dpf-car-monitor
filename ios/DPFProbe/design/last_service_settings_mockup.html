@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Настройки: последнее ТО</title>
+<style>
+  :root {
+    --page: #f2f2f7; --card: #fff; --text: #000; --sec: #6e6e73; --sep: #e2e2e2;
+    --accent: #2f7ae5; --red: #d70015; --desk: #d9d9de; --switch: #34c759;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--desk); color: var(--text);
+         font-family: -apple-system, "SF Pro Text", system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+  .intro { max-width: 900px; margin: 0 auto; padding: 18px 16px 0; font-size: 14px; line-height: 21px; color: #222; }
+  .intro p { margin: 0 0 8px; }
+  .wall { display: flex; flex-wrap: wrap; gap: 30px 22px; justify-content: center; padding: 18px 16px 40px; }
+  .shot { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 400px; max-width: calc(100vw - 32px); }
+  .shot > h2 { margin: 0; font-size: 15px; font-weight: 600; color: #1c1c1e; text-align: center; }
+  .shot > p { margin: 0; font-size: 13px; line-height: 18px; color: #3a3a3c; text-align: center; }
+  .phone { width: 100%; background: var(--page); border-radius: 44px; position: relative;
+           box-shadow: 0 0 0 10px #111, 0 18px 44px rgba(0,0,0,.3); overflow: hidden; }
+  .status { height: 44px; }
+  .screen { padding: 0 16px 28px; }
+  .navt { font-size: 17px; font-weight: 600; text-align: center; margin: 0 0 6px; }
+
+  .shead { font-size: 13px; color: var(--sec); text-transform: uppercase; margin: 18px 16px 6px; }
+  .group { background: var(--card); border-radius: 12px; overflow: hidden; }
+  .li { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 46px; padding: 0 16px; font-size: 17px; position: relative; }
+  .li + .li::before { content: ""; position: absolute; top: 0; left: 16px; right: 0; height: 1px; background: var(--sep); }
+  .val { font-variant-numeric: tabular-nums; }
+  .ph { color: #a1a1a6; }
+  .field { border: 1.5px solid var(--accent); border-radius: 8px; padding: 4px 10px; font-variant-numeric: tabular-nums; }
+  .datebtn { background: #e9e9eb; border-radius: 8px; padding: 5px 11px; font-variant-numeric: tabular-nums; }
+  .btn { color: var(--accent); justify-content: center; }
+  .btn.dis { color: #a1a1a6; }
+  .lock { color: var(--sec); font-size: 15px; display: flex; align-items: center; gap: 6px; }
+  .lock svg { width: 13px; height: 15px; }
+  .big { font-weight: 600; font-variant-numeric: tabular-nums; }
+  .foot { font-size: 13px; line-height: 18px; color: var(--sec); margin: 6px 16px 0; }
+  .sw { width: 51px; height: 31px; border-radius: 16px; background: var(--switch); position: relative; flex: none; }
+  .sw::after { content: ""; position: absolute; top: 2px; right: 2px; width: 27px; height: 27px; border-radius: 50%; background: #fff; box-shadow: 0 2px 4px rgba(0,0,0,.2); }
+  .notice { background: var(--card); border-radius: 12px; padding: 12px 16px; font-size: 15px; line-height: 20px; margin-top: 4px; }
+  .notice b { display: block; margin-bottom: 2px; }
+
+  .dim { position: absolute; inset: 0; background: rgba(0,0,0,.32); display: grid; place-items: center; }
+  .alert { width: 270px; background: rgba(242,242,247,.97); border-radius: 14px; overflow: hidden; text-align: center; }
+  .alert .t { padding: 18px 16px 4px; font-size: 17px; font-weight: 600; }
+  .alert .m { padding: 0 16px 16px; font-size: 13px; line-height: 18px; color: #1c1c1e; }
+  .alert .b { display: flex; border-top: 1px solid #c8c8cc; }
+  .alert .b div { flex: 1; padding: 11px 0; font-size: 17px; color: var(--accent); }
+  .alert .b div + div { border-left: 1px solid #c8c8cc; font-weight: 600; }
+  .cal { background: var(--card); border-radius: 14px; padding: 12px 12px 10px; margin-top: 8px; box-shadow: 0 6px 24px rgba(0,0,0,.14); }
+  .cal .hd { display: flex; justify-content: space-between; align-items: center; font-size: 17px; font-weight: 600; padding: 0 4px 8px; }
+  .cal .hd span:last-child { color: var(--accent); letter-spacing: 14px; }
+  .cal .g { display: grid; grid-template-columns: repeat(7, 1fr); text-align: center; row-gap: 4px; font-size: 17px; font-variant-numeric: tabular-nums; }
+  .cal .g .w { font-size: 12px; color: var(--sec); font-weight: 600; padding-bottom: 2px; }
+  .cal .g div { height: 34px; display: grid; place-items: center; }
+  .cal .g .sel span { background: var(--accent); color: #fff; border-radius: 50%; width: 34px; height: 34px; display: grid; place-items: center; font-weight: 600; }
+  .opt { color: var(--sec); font-size: 15px; }
+  .h1 { margin: 4px 0 10px; font-size: 25px; font-weight: 700; }
+  .card { background: var(--card); border-radius: 22px; padding: 12px; }
+  .top { display: flex; align-items: center; gap: 8px; }
+  .chev { width: 11px; margin-right: 3px; color: var(--sec); transform: rotate(90deg); font-size: 13px; }
+  .title { font-size: 17px; font-weight: 600; }
+  .word { margin-left: auto; font-size: 13px; font-weight: 600; color: #1a8033; }
+  .sum { font-size: 13px; color: var(--sec); padding-left: 22px; margin-top: 2px; }
+  .det { padding-left: 14px; margin-top: 10px; display: flex; flex-direction: column; gap: 8px; }
+  .row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 15px; line-height: 20px; }
+  .row .k { color: var(--sec); }
+  .row .v { font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; }
+  .row .v.none { font-weight: 400; color: var(--sec); }
+  .hint { font-size: 13px; line-height: 18px; color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="intro">
+  <p><b>Где вводится.</b> Настройки → новый раздел <b>«Последнее ТО»</b> над «Заменой масла». Пробег — <b>обязательно</b>, дата — <b>по желанию</b>, выбирается в календаре. Из сервисной книжки или чека.</p>
+  <p><b>Защита от случайного стирания.</b> После «Сохранить» поля превращаются в обычный текст с замком — их не сотрёшь случайным касанием или клавиатурой. Поменять можно только через «Исправить…» с подтверждением. Новое ТО не затирает старое: старое уходит в «Прошлые ТО».</p>
+</div>
+
+<div class="wall">
+
+  <div class="shot">
+    <h2>1. Первый запуск: ничего не введено</h2>
+    <p>Пробег — обязательно: без него «Сохранить» неактивна. Дата — по желанию.</p>
+    <div class="phone"><div class="status"></div><div class="screen">
+      <div class="navt">Настройки</div>
+      <div class="shead">Последнее ТО</div>
+      <div class="group">
+        <div class="li">Пробег, км <span class="ph">например, 65 000</span></div>
+        <div class="li"><span>Дата <span class="opt">· по желанию</span></span><span class="datebtn ph">не указана</span></div>
+        <div class="li btn dis">Сохранить</div>
+      </div>
+      <div class="foot">Пробег — обязательно, дата — по желанию. Из сервисной книжки или чека. От этого пробега считается, сколько осталось до замены масла.</div>
+      <div class="shead">Замена масла</div>
+      <div class="group">
+        <div class="li">Свой интервал замены масла <span class="sw"></span></div>
+        <div class="li">Интервал, км <span class="val">7 000</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="shot">
+    <h2>2. Ввод: дата — через календарь</h2>
+    <p>Пробег — цифровая клавиатура. Нажали на дату — открывается календарь iOS; будущую дату выбрать нельзя.</p>
+    <div class="phone"><div class="status"></div><div class="screen">
+      <div class="navt">Настройки</div>
+      <div class="shead">Последнее ТО</div>
+      <div class="group">
+        <div class="li">Пробег, км <span class="field" style="border-color:#c8c8cc">64 980</span></div>
+        <div class="li"><span>Дата <span class="opt">· по желанию</span></span><span class="datebtn" style="color:var(--accent)">14 июня 2026</span></div>
+      </div>
+      <div class="cal">
+        <div class="hd"><span>июнь 2026 ›</span><span>‹ ›</span></div>
+        <div class="g">
+          <div class="w">ПН</div><div class="w">ВТ</div><div class="w">СР</div><div class="w">ЧТ</div><div class="w">ПТ</div><div class="w">СБ</div><div class="w">ВС</div>
+          <div>1</div><div>2</div><div>3</div><div>4</div><div>5</div><div>6</div><div>7</div>
+          <div>8</div><div>9</div><div>10</div><div>11</div><div>12</div><div>13</div><div class="sel"><span>14</span></div>
+          <div>15</div><div>16</div><div>17</div><div>18</div><div>19</div><div>20</div><div>21</div>
+          <div>22</div><div>23</div><div>24</div><div>25</div><div>26</div><div>27</div><div>28</div>
+          <div>29</div><div>30</div><div></div><div></div><div></div><div></div><div></div>
+        </div>
+      </div>
+      <div class="group" style="margin-top:8px"><div class="li btn">Сохранить</div></div>
+      <div class="foot">Пробег больше, чем сейчас на одометре, сохранить нельзя — скорее опечатка. Выбранную дату можно убрать — она не обязательна.</div>
+    </div></div>
+  </div>
+
+  <div class="shot">
+    <h2>3. Сохранено — закреплено</h2>
+    <p>Текст, а не поле: стереть нечего. Рядом замок.</p>
+    <div class="phone"><div class="status"></div><div class="screen">
+      <div class="navt">Настройки</div>
+      <div class="shead">Последнее ТО</div>
+      <div class="group">
+        <div class="li">Пробег <span class="big">64 980 км</span></div>
+        <div class="li">Дата <span class="big">14 июня 2026</span></div>
+        <div class="li"><span class="lock"><svg viewBox="0 0 13 15"><rect x="1" y="6" width="11" height="8.5" rx="2" fill="currentColor"/><path d="M3.5 6V4.2a3 3 0 0 1 6 0V6" stroke="currentColor" stroke-width="1.6" fill="none"/></svg>сохранено 12.12.2026</span><span style="color:var(--accent)">Исправить…</span></div>
+      </div>
+      <div class="foot">С ТО пройдено 6 420 км. До замены масла — 580 км.</div>
+      <div class="shead">Замена масла</div>
+      <div class="group">
+        <div class="li">Свой интервал замены масла <span class="sw"></span></div>
+        <div class="li">Интервал, км <span class="val">7 000</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="shot">
+    <h2>4. «Исправить…» — только с подтверждением</h2>
+    <p>Если ошиблись при вводе. Без подтверждения ничего не меняется.</p>
+    <div class="phone"><div class="status"></div><div class="screen">
+      <div class="navt">Настройки</div>
+      <div class="shead">Последнее ТО</div>
+      <div class="group">
+        <div class="li">Пробег <span class="big">64 980 км</span></div>
+        <div class="li">Дата <span class="big">14 июня 2026</span></div>
+        <div class="li"><span class="lock">сохранено 12.12.2026</span><span style="color:var(--accent)">Исправить…</span></div>
+      </div>
+      <div style="height:150px"></div>
+    </div>
+    <div class="dim"><div class="alert">
+      <div class="t">Исправить последнее ТО?</div>
+      <div class="m">Сейчас: 64 980 км, 14 июня 2026. Расчёт «до замены масла» пересчитается.</div>
+      <div class="b"><div>Отмена</div><div>Исправить</div></div>
+    </div></div>
+    </div>
+  </div>
+
+  <div class="shot">
+    <h2>5. Было новое ТО</h2>
+    <p>Машина показала сброс счётчика — программа напоминает. Новое ТО вводится отдельно, старое сохраняется.</p>
+    <div class="phone"><div class="status"></div><div class="screen">
+      <div class="navt">Настройки</div>
+      <div class="shead">Последнее ТО</div>
+      <div class="notice"><b>Машина показала новое ТО 12.12.2026</b>Если было ТО — введите его пробег и дату.</div>
+      <div class="group" style="margin-top:8px">
+        <div class="li">Пробег <span class="big">64 980 км</span></div>
+        <div class="li">Дата <span class="big">14 июня 2026</span></div>
+        <div class="li btn">Ввести новое ТО</div>
+      </div>
+      <div class="shead">Прошлые ТО</div>
+      <div class="group">
+        <div class="li">57 410 км <span class="val" style="color:var(--sec)">2 дек. 2025</span></div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="shot">
+    <h2>6. Карточка «Масло»: последнее ТО не введено</h2>
+    <p>Ни «До ТО», ни «До замены масла» — только подсказка, что указать в Настройках.</p>
+    <div class="phone"><div class="status"></div><div class="screen">
+      <div class="h1">Состояние</div>
+      <div class="card">
+        <div class="top"><span class="chev">›</span><span class="title">Масло</span><span class="word">норма</span></div>
+        <div class="sum">6,1 л</div>
+        <div class="det">
+          <div class="row"><span class="k">Уровень сейчас</span><span class="v">126 мм</span></div>
+          <div class="row"><span class="k">Объём</span><span class="v">6,1 л</span></div>
+          <div class="row"><span class="k">До ТО</span><span class="v none">—</span></div>
+          <div class="row"><span class="k">До замены масла</span><span class="v none">—</span></div>
+          <div class="hint">Укажите пробег последнего ТО в Настройках → «Последнее ТО», чтобы считать километраж до ТО и до замены масла ›</div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+  <div class="shot">
+    <h2>7. Карточка «Масло»: последнее ТО введено</h2>
+    <p>Появляются оба числа. Под ними — от какого ТО считается.</p>
+    <div class="phone"><div class="status"></div><div class="screen">
+      <div class="h1">Состояние</div>
+      <div class="card">
+        <div class="top"><span class="chev">›</span><span class="title">Масло</span><span class="word">норма</span></div>
+        <div class="sum">6,1 л · до замены 580 км</div>
+        <div class="det">
+          <div class="row"><span class="k">Уровень сейчас</span><span class="v">126 мм</span></div>
+          <div class="row"><span class="k">Объём</span><span class="v">6,1 л</span></div>
+          <div class="row"><span class="k">До ТО</span><span class="v">7 124 км</span></div>
+          <div class="row"><span class="k">До замены масла</span><span class="v">580 км</span></div>
+          <div class="row" style="font-size:13px"><span class="k">последнее ТО 64 980 км · 14 июня 2026 · интервал 7 000 км</span></div>
+        </div>
+      </div>
+    </div></div>
+  </div>
+
+</div>
+</body>
+</html>

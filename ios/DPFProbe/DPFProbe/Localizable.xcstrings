@@ -10332,22 +10332,6 @@
         }
       }
     },
-    "В карточке «Масло» — сколько осталось до замены по вашему интервалу; предупреждение — за 1 000 км." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The Oil card shows how much is left until the change by your interval; a warning comes 1,000 km before."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "В карточке «Масло» — сколько осталось до замены по вашему интервалу; предупреждение — за 1 000 км."
-          }
-        }
-      }
-    },
     "Введите число от %@ до %@ км." : {
       "localizations" : {
         "en" : {
@@ -10376,22 +10360,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "возможно, из-за топлива в масле"
-          }
-        }
-      }
-    },
-    "Выключено — как у машины: ТО каждые %@ км." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Off — as set by the car: service every %@ km."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Выключено — как у машины: ТО каждые %@ км."
           }
         }
       }
@@ -10508,22 +10476,6 @@
         }
       }
     },
-    "Последнее ТО — %@ км, определено по машине. Новое ТО (сброс в сервисе) приложение заметит само." : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Last service at %@ km, read from the car. The app will notice a new service (reset at the workshop) by itself."
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Последнее ТО — %@ км, определено по машине. Новое ТО (сброс в сервисе) приложение заметит само."
-          }
-        }
-      }
-    },
     "Свой интервал замены масла" : {
       "localizations" : {
         "en" : {
@@ -10536,54 +10488,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Свой интервал замены масла"
-          }
-        }
-      }
-    },
-    "ТО %@ на %@ км" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "service %@ at %@ km"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ТО %@ на %@ км"
-          }
-        }
-      }
-    },
-    "ТО на %@ км" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "service at %@ km"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ТО на %@ км"
-          }
-        }
-      }
-    },
-    "установлен интервал %@ км" : {
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "interval set to %@ km"
-          }
-        },
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "установлен интервал %@ км"
           }
         }
       }
@@ -12162,6 +12066,598 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Закрыта — работает одна турбина, открыта — подключена вторая. Показано для сведения: команды взяты из руководства JLR и ещё не проверены на машине, статус по ним не ставится."
+          }
+        }
+      }
+    },
+    "· по желанию" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· optional"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "· по желанию"
+          }
+        }
+      }
+    },
+    "Без даты" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No date"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Без даты"
+          }
+        }
+      }
+    },
+    "Больше, чем сейчас на одометре (%@ км) — проверьте число." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "More than the odometer shows now (%@ km) — check the number."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Больше, чем сейчас на одометре (%@ км) — проверьте число."
+          }
+        }
+      }
+    },
+    "В карточке «Масло» — сколько осталось до замены: интервал − пройдено с последнего ТО. Предупреждение — за 1 000 км." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The Oil card shows what is left until the change: interval − distance since the last service. Warning at 1,000 km."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В карточке «Масло» — сколько осталось до замены: интервал − пройдено с последнего ТО. Предупреждение — за 1 000 км."
+          }
+        }
+      }
+    },
+    "Выключено — в карточке «Масло» только «До ТО» по счётчику машины." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off — the Oil card shows only “To service” from the car’s counter."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выключено — в карточке «Масло» только «До ТО» по счётчику машины."
+          }
+        }
+      }
+    },
+    "Дата" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Date"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дата"
+          }
+        }
+      }
+    },
+    "Дата ТО" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service date"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дата ТО"
+          }
+        }
+      }
+    },
+    "Исправить последнее ТО?" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correct the last service?"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Исправить последнее ТО?"
+          }
+        }
+      }
+    },
+    "Исправить…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Correct…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Исправить…"
+          }
+        }
+      }
+    },
+    "например, 65 000" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "e.g. 65,000"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "например, 65 000"
+          }
+        }
+      }
+    },
+    "не указана" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "not set"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "не указана"
+          }
+        }
+      }
+    },
+    "Последнее ТО" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Last service"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последнее ТО"
+          }
+        }
+      }
+    },
+    "последнее ТО %@ км" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "last service %@ km"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "последнее ТО %@ км"
+          }
+        }
+      }
+    },
+    "Пробег, км" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mileage, km"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пробег, км"
+          }
+        }
+      }
+    },
+    "С ТО пройдено %@ км." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ km since the service."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "С ТО пройдено %@ км."
+          }
+        }
+      }
+    },
+    "Сохранить" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить"
+          }
+        }
+      }
+    },
+    "«До ТО» показал %@ км — больше %@, поэтому считается по %@ км." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“To service” showed %@ km — more than %@, so %@ km is used."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«До ТО» показал %@ км — больше %@, поэтому считается по %@ км."
+          }
+        }
+      }
+    },
+    "«До ТО» показал %@ км — больше 34 000: интервал машины неизвестен, укажите пробег последнего ТО вручную." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“To service” showed %@ km — more than 34,000: the car’s interval is unknown, enter the last service mileage manually."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«До ТО» показал %@ км — больше 34 000: интервал машины неизвестен, укажите пробег последнего ТО вручную."
+          }
+        }
+      }
+    },
+    "%@, по сбросу счётчика" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, from the counter reset"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, по сбросу счётчика"
+          }
+        }
+      }
+    },
+    "Вернуть расчёт" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use calculation"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Вернуть расчёт"
+          }
+        }
+      }
+    },
+    "Для какого рынка машина выпущена (где куплена новой). От этого зависит интервал ТО, который ставят в сервисе." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which market the car was built for (where it was sold new). It sets the service interval the workshop programs."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Для какого рынка машина выпущена (где куплена новой). От этого зависит интервал ТО, который ставят в сервисе."
+          }
+        }
+      }
+    },
+    "Европа, Великобритания, США" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Europe, UK, USA"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Европа, Великобритания, США"
+          }
+        }
+      }
+    },
+    "Изменить" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Edit"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Изменить"
+          }
+        }
+      }
+    },
+    "По расчёту — %@ км." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Calculated: %@ km."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "По расчёту — %@ км."
+          }
+        }
+      }
+    },
+    "по расчёту, интервал машины %@ км" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "calculated, car interval %@ km"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "по расчёту, интервал машины %@ км"
+          }
+        }
+      }
+    },
+    "по расчёту: %@ − до ТО %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "calculated: %@ − to service %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "по расчёту: %@ − до ТО %@"
+          }
+        }
+      }
+    },
+    "посчитается после подключения к машине" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "will be calculated after connecting to the car"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "посчитается после подключения к машине"
+          }
+        }
+      }
+    },
+    "Пробег — обязательно, дата — по желанию. Из сервисной книжки или чека." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mileage is required, the date is optional. From the service book or receipt."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пробег — обязательно, дата — по желанию. Из сервисной книжки или чека."
+          }
+        }
+      }
+    },
+    "Россия" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Russia"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Россия"
+          }
+        }
+      }
+    },
+    "Рынок машины" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Car market"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Рынок машины"
+          }
+        }
+      }
+    },
+    "свой интервал %@ км" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "own interval %@ km"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "свой интервал %@ км"
+          }
+        }
+      }
+    },
+    "Сейчас: %@. Можно изменить или вернуть расчёт по счётчику машины." : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Now: %@. You can edit it or go back to the calculation from the car’s counter."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас: %@. Можно изменить или вернуть расчёт по счётчику машины."
+          }
+        }
+      }
+    },
+    "ТО каждые 13 000 км" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service every 13,000 km"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ТО каждые 13 000 км"
+          }
+        }
+      }
+    },
+    "ТО каждые 26 000 км" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Service every 26,000 km"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ТО каждые 26 000 км"
+          }
+        }
+      }
+    },
+    "указано вами" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "entered by you"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "указано вами"
+          }
+        }
+      }
+    },
+    "указано вами %@" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "entered by you %@"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "указано вами %@"
+          }
+        }
+      }
+    },
+    "Указать вручную…" : {
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter manually…"
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Указать вручную…"
           }
         }
       }

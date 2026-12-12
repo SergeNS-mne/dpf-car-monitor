@@ -1498,6 +1498,8 @@ struct SettingsView: View {
                     } footer: {
                         Text("Масло, турбина, EGR, форсунки, коробка, подвеска. Выключено — вкладки нет, показатели читаются реже (раз в 5 минут) и пишутся в журнал. История сохраняется.")
                     }
+                    CarMarketSection(model: model)
+                    LastServiceSection(model: model)
                     OilIntervalSection(model: model)
                     Section {
                         LabeledContent("Язык", value: languageName)
@@ -1798,8 +1800,226 @@ struct DiagnosticsView: View {
 }
 
 
+/// Настройки → «Рынок машины» (решение владельца 12.12.2026): по умолчанию Россия (ТО каждые 13 000 км),
+/// Европа, Великобритания, США — 26 000 км. Счётчик «до ТО» показал больше 13 000 — программа сама переключает
+/// на «Европу» и пишет почему.
+private struct CarMarketSection: View {
+    @ObservedObject var model: ProbeModel
+
+    var body: some View {
+        Section {
+            row(.russia, String(localized: "Россия"), String(localized: "ТО каждые 13 000 км"))
+            row(.west, String(localized: "Европа, Великобритания, США"), String(localized: "ТО каждые 26 000 км"))
+        } header: {
+            Text("Рынок машины")
+        } footer: {
+            Text(verbatim: footer)
+        }
+    }
+
+    private func row(_ m: OilService.Market, _ title: String, _ sub: String) -> some View {
+        Button {
+            model.carMarket = m
+        } label: {
+            HStack {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: title).foregroundStyle(.primary)
+                    Text(verbatim: sub).font(.footnote).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 12)
+                if model.carMarket == m {
+                    Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(Color.accentColor)
+                }
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(model.carMarket == m ? .isSelected : [])
+    }
+
+    private var footer: String {
+        var parts = [String(localized: "Для какого рынка машина выпущена (где куплена новой). От этого зависит интервал ТО, который ставят в сервисе.")]
+        let peak = model.oilService.peakRemainingKm ?? 0
+        if let interval = model.serviceIntervalKm {
+            if model.carMarketAutoSwitched || interval > model.carMarket.intervalKm {
+                parts.append(String(localized: "«До ТО» показал \(peak.formatted()) км — больше \(OilService.Market.russia.intervalKm.formatted()), поэтому считается по \(interval.formatted()) км."))
+            }
+        } else {
+            parts.append(String(localized: "«До ТО» показал \(peak.formatted()) км — больше 34 000: интервал машины неизвестен, укажите пробег последнего ТО вручную."))
+        }
+        return parts.joined(separator: " ")
+    }
+}
+
+/// Настройки → «Последнее ТО» (решение владельца 12.12.2026): пробег последнего ТО программа считает сама —
+/// интервал машины − «До ТО». «Указать вручную…» — только если сервисная книжка расходится с расчётом: пробег
+/// обязательно, дата по желанию (календарь). Указанное закреплено (текст с замком), менять через «Исправить…»
+/// с подтверждением; там же — вернуть расчёт. Новое ТО (сброс счётчика в сервисе) возвращает расчёт само.
+private struct LastServiceSection: View {
+    @ObservedObject var model: ProbeModel
+    @State private var editing = false
+    @State private var kmText = ""
+    @State private var date: Date?
+    @State private var showCalendar = false
+    @State private var askFix = false
+    @FocusState private var kmFocused: Bool
+
+    private var manual: OilService.Record? { model.lastServiceManual }
+    private var parsedKm: Int? { Int(kmText.filter(\.isNumber)) }
+    private var problem: OilService.EntryProblem? {
+        OilService.problem(odometerKm: parsedKm, currentOdometerKm: model.health.odometerKm)
+    }
+
+    var body: some View {
+        Section {
+            if editing { form } else if let manual { saved(manual) } else { calculated }
+        } header: {
+            Text("Последнее ТО")
+        } footer: {
+            Text(verbatim: footer)
+        }
+        .alert("Исправить последнее ТО?", isPresented: $askFix) {
+            Button("Отмена", role: .cancel) {}
+            Button("Изменить") { start(prefill: true) }
+            Button("Вернуть расчёт") { model.clearLastService() }
+        } message: {
+            Text(verbatim: fixMessage)
+        }
+    }
+
+    @ViewBuilder private var calculated: some View {
+        LabeledContent("Пробег") {
+            Text(model.serviceOdometerKm.map { String(localized: "\($0.formatted()) км") } ?? "—")
+                .fontWeight(.semibold).foregroundStyle(.primary)
+        }
+        .monospacedDigit()
+        if let interval = model.serviceIntervalKm, let r = model.health.serviceKm {
+            Text("по расчёту: \(interval.formatted()) − до ТО \(r.formatted())")
+                .font(.subheadline).foregroundStyle(.secondary).monospacedDigit()
+        } else if model.serviceIntervalKm != nil {
+            Text("посчитается после подключения к машине").font(.subheadline).foregroundStyle(.secondary)
+        }
+        Button("Указать вручную…") { start(prefill: false) }
+            .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private var form: some View {
+        HStack {
+            Text("Пробег, км")
+            Spacer(minLength: 12)
+            TextField("например, 65 000", text: $kmText)
+                .keyboardType(.numberPad)
+                .multilineTextAlignment(.trailing)
+                .monospacedDigit()
+                .foregroundStyle(kmText.isEmpty || problem == nil ? Color.primary : Color.red)
+                .focused($kmFocused)
+                .frame(maxWidth: 160)
+        }
+        HStack {
+            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                Text("Дата")
+                Text("· по желанию").font(.subheadline).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 12)
+            Button {
+                kmFocused = false
+                if date == nil { date = Calendar.current.startOfDay(for: Date()) }
+                showCalendar.toggle()
+            } label: {
+                Text(date.map { $0.formatted(date: .long, time: .omitted) } ?? String(localized: "не указана"))
+                    .monospacedDigit()
+            }
+            .buttonStyle(.bordered)
+            .tint(date == nil ? .secondary : .accentColor)
+        }
+        if showCalendar {
+            DatePicker("Дата ТО", selection: Binding(get: { date ?? Date() }, set: { date = $0 }),
+                       in: ...Date(), displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+        }
+        if date != nil {
+            Button("Без даты", role: .destructive) { date = nil; showCalendar = false }
+        }
+        Button("Сохранить") { save() }
+            .frame(maxWidth: .infinity)
+            .disabled(problem != nil)
+        Button("Отмена", role: .cancel) { cancel() }
+            .frame(maxWidth: .infinity)
+    }
+
+    @ViewBuilder private func saved(_ r: OilService.Record) -> some View {
+        LabeledContent("Пробег") {
+            Text(verbatim: String(localized: "\(r.odometerKm.formatted()) км")).fontWeight(.semibold).foregroundStyle(.primary)
+        }
+        .monospacedDigit()
+        LabeledContent("Дата") {
+            Text(r.date.map { $0.formatted(date: .long, time: .omitted) } ?? String(localized: "не указана"))
+                .fontWeight(r.date == nil ? .regular : .semibold)
+                .foregroundStyle(r.date == nil ? .secondary : .primary)
+        }
+        HStack {
+            Label {
+                Text("указано вами \(r.savedAt.formatted(date: .numeric, time: .omitted))")
+            } icon: {
+                Image(systemName: "lock.fill")
+            }
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
+            Spacer(minLength: 12)
+            Button("Исправить…") { askFix = true }
+                .buttonStyle(.borderless)
+        }
+    }
+
+    private func start(prefill: Bool) {
+        if prefill, let manual {
+            kmText = manual.odometerKm.formatted()
+            date = manual.date
+        } else {
+            kmText = ""
+            date = nil
+        }
+        showCalendar = false
+        editing = true
+    }
+
+    private func cancel() {
+        editing = false; kmText = ""; date = nil; showCalendar = false; kmFocused = false
+    }
+
+    private func save() {
+        guard problem == nil, let km = parsedKm else { return }
+        model.saveLastService(odometerKm: km, date: date.map { Calendar.current.startOfDay(for: $0) })
+        cancel()
+    }
+
+    private var fixMessage: String {
+        guard let manual else { return "" }
+        var now = String(localized: "\(manual.odometerKm.formatted()) км")
+        if let d = manual.date { now += ", " + d.formatted(date: .long, time: .omitted) }
+        return String(localized: "Сейчас: \(now). Можно изменить или вернуть расчёт по счётчику машины.")
+    }
+
+    private var footer: String {
+        if editing {
+            var parts: [String] = []
+            if !kmText.isEmpty, case .aboveOdometer(let o)? = problem {
+                parts.append(String(localized: "Больше, чем сейчас на одометре (\(o.formatted()) км) — проверьте число."))
+            }
+            if manual == nil, let calc = model.serviceOdometerKm {
+                parts.append(String(localized: "По расчёту — \(calc.formatted()) км."))
+            }
+            parts.append(String(localized: "Пробег — обязательно, дата — по желанию. Из сервисной книжки или чека."))
+            return parts.joined(separator: " ")
+        }
+        guard let since = model.serviceSinceKm else { return "" }
+        return String(localized: "С ТО пройдено \(since.formatted()) км.")
+    }
+}
+
 /// Настройки → «Замена масла» (решение владельца 22.11.2026): переключатель «Свой интервал» и поле для числа, км.
-/// Выключено — как у машины (ТО по счётчику блока двигателя). Число запоминается и при выключенном переключателе.
+/// Выключено — в карточке только «До ТО» по счётчику машины. Число запоминается и при выключенном переключателе.
 private struct OilIntervalSection: View {
     @ObservedObject var model: ProbeModel
     @State private var text = ""
@@ -1848,17 +2068,13 @@ private struct OilIntervalSection: View {
     }
 
     private var footer: String {
-        let st = model.oilService
         var parts: [String] = []
         if model.ownOilIntervalOn && !text.isEmpty && !valid {
             parts.append(String(localized: "Введите число от \(OilService.ownIntervalRange.lowerBound.formatted()) до \(OilService.ownIntervalRange.upperBound.formatted()) км."))
         }
         parts.append(model.ownOilIntervalOn
-            ? String(localized: "В карточке «Масло» — сколько осталось до замены по вашему интервалу; предупреждение — за 1 000 км.")
-            : String(localized: "Выключено — как у машины: ТО каждые \(st.intervalKm.formatted()) км."))
-        if let odo = st.serviceOdometerKm {
-            parts.append(String(localized: "Последнее ТО — \(odo.formatted()) км, определено по машине. Новое ТО (сброс в сервисе) приложение заметит само."))
-        }
+            ? String(localized: "В карточке «Масло» — сколько осталось до замены: интервал − пройдено с последнего ТО. Предупреждение — за 1 000 км.")
+            : String(localized: "Выключено — в карточке «Масло» только «До ТО» по счётчику машины."))
         return parts.joined(separator: " ")
     }
 }

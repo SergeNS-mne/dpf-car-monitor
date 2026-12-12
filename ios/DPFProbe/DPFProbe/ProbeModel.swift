@@ -228,25 +228,71 @@ final class ProbeModel: ObservableObject {
             log.write("own_oil_interval", ["on": ownOilIntervalOn, "km": ownOilIntervalKm ?? -1])
         }
     }
-    /// Сервисный интервал машины: счётчик «до ТО» и одометр в момент ТО (`OilService`).
+    /// Последнее ТО и счётчик «до ТО» машины (`OilService`).
     @Published private(set) var oilService: OilService.State = ProbeModel.loadJSON(OilService.State.self, "oilService") ?? OilService.State()
+
+    /// Для какого рынка выпущена машина — от этого интервал ТО (Россия 13 000, по умолчанию; Европа 26 000).
+    @Published var carMarket: OilService.Market = OilService.Market(rawValue: UserDefaults.standard.string(forKey: "carMarket") ?? "") ?? .russia {
+        didSet {
+            guard carMarket != oldValue else { return }
+            UserDefaults.standard.set(carMarket.rawValue, forKey: "carMarket")
+            carMarketAutoSwitched = carMarketAutoSwitching
+            UserDefaults.standard.set(carMarketAutoSwitched, forKey: "carMarketAuto")
+            log.write("car_market", ["market": carMarket.rawValue, "interval_km": serviceIntervalKm ?? -1,
+                                     "auto": carMarketAutoSwitching])
+        }
+    }
+    /// Переключение «Россия» → «Европа» сделала программа (счётчик больше 13 000), а не владелец — в Настройках
+    /// пишется почему. Владелец выбрал рынок сам — false.
+    @Published private(set) var carMarketAutoSwitched = UserDefaults.standard.bool(forKey: "carMarketAuto")
+    private var carMarketAutoSwitching = false
 
     /// Действующий свой интервал: переключатель включён и число в допустимых пределах.
     var ownOilInterval: Int? {
         guard ownOilIntervalOn, let v = ownOilIntervalKm, OilService.ownIntervalRange.contains(v) else { return nil }
         return v
     }
+    /// Интервал машины для расчёта; nil — счётчик больше 34 000, интервал неизвестен.
+    var serviceIntervalKm: Int? { OilService.intervalKm(oilService, market: carMarket) }
+    /// Пробег последнего ТО указан вручную.
+    var lastServiceManual: OilService.Record? { oilService.last }
     /// Пройдено с последнего ТО, км.
-    var serviceSinceKm: Int? { OilService.sinceServiceKm(oilService, remainingKm: health.serviceKm, odometerKm: health.odometerKm) }
+    var serviceSinceKm: Int? {
+        OilService.sinceServiceKm(oilService, market: carMarket, remainingKm: health.serviceKm, odometerKm: health.odometerKm)
+    }
+    /// Пробег последнего ТО (указанный или по расчёту).
+    var serviceOdometerKm: Int? {
+        OilService.serviceOdometerKm(oilService, market: carMarket, remainingKm: health.serviceKm, odometerKm: health.odometerKm)
+    }
     /// Осталось до замены по своему интервалу, км (может быть меньше нуля — замена просрочена).
     var ownOilRemainingKm: Int? {
-        guard let own = ownOilInterval, let since = serviceSinceKm else { return nil }
-        return own - since
+        OilService.ownRemainingKm(oilService, market: carMarket, ownIntervalKm: ownOilInterval,
+                                  remainingKm: health.serviceKm, odometerKm: health.odometerKm)
     }
     /// Машина сократила свой интервал (возможно, топливо в масле), км.
     var serviceShortenedKm: Int? { OilService.shortenedKm(oilService, remainingKm: health.serviceKm, odometerKm: health.odometerKm) }
 
-    /// Новое чтение группы «Масло»: заметить ТО (скачок счётчика) или впервые вычислить пробег последнего ТО.
+    /// Владелец указал пробег ТО вручную (или исправил).
+    func saveLastService(odometerKm km: Int, date: Date?) {
+        var st = oilService
+        let kind = st.last == nil ? "set" : "fix"
+        OilService.enter(&st, odometerKm: km, date: date, now: Date())
+        oilService = st
+        saveJSON(st, "oilService")
+        log.write("last_service", ["kind": kind, "odometer_km": km, "has_date": date != nil])
+    }
+
+    /// Владелец вернул расчёт по счётчику вместо ручной записи.
+    func clearLastService() {
+        var st = oilService
+        OilService.clearManual(&st)
+        oilService = st
+        saveJSON(st, "oilService")
+        log.write("last_service", ["kind": "clear", "odometer_km": -1, "has_date": false])
+    }
+
+    /// Новое чтение группы «Масло»: заметить новое ТО (скачок счётчика), наибольший счётчик (интервал больше 13 000 —
+    /// машина не российская) и точку отсчёта для сокращения интервала.
     private func noteService() {
         guard !demo, !RegenHistoryPolicy.isEmulator(adapterName: savedAdapterName) else { return }
         var st = oilService
@@ -256,8 +302,12 @@ final class ProbeModel: ObservableObject {
         saveJSON(st, "oilService")
         if ev != .none {
             log.write("oil_service", ["kind": ev.rawValue, "remaining_km": health.serviceKm ?? -1,
-                                      "odometer_km": health.odometerKm ?? -1, "service_odometer_km": st.serviceOdometerKm ?? -1,
-                                      "interval_km": st.intervalKm])
+                                      "odometer_km": health.odometerKm ?? -1, "interval_km": serviceIntervalKm ?? -1])
+        }
+        if OilService.shouldSwitchToWest(st, market: carMarket) {
+            carMarketAutoSwitching = true
+            carMarket = .west
+            carMarketAutoSwitching = false
         }
     }
 

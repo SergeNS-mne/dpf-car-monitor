@@ -218,14 +218,20 @@ private struct HealthCard: View {
         return m >= 60 ? String(localized: "стоял \(m / 60) ч \(m % 60) мин") : String(localized: "стоял \(m) мин")
     }
 
-    /// «установлен интервал 8 000 км · ТО на 162 671 км» (дата ТО — если сброс заметило приложение).
-    private func ownCaption(_ own: Int) -> String {
-        var parts = [String(localized: "установлен интервал \(own.formatted()) км")]
-        if let odo = model.oilService.serviceOdometerKm {
-            parts.append(model.oilService.serviceDate.map {
-                String(localized: "ТО \($0.formatted(date: .abbreviated, time: .omitted)) на \(odo.formatted()) км")
-            } ?? String(localized: "ТО на \(odo.formatted()) км"))
+    /// «последнее ТО 65 618 км · по расчёту, интервал машины 13 000 км · свой интервал 7 000 км» — от какого ТО идёт
+    /// расчёт и откуда он: указан владельцем, по сбросу счётчика в сервисе или по интервалу рынка.
+    private var serviceCaption: String? {
+        guard let odo = model.serviceOdometerKm else { return nil }
+        var parts = [String(localized: "последнее ТО \(odo.formatted()) км")]
+        if let manual = model.lastServiceManual {
+            parts.append(manual.date.map { $0.formatted(date: .long, time: .omitted) + " · " + String(localized: "указано вами") }
+                         ?? String(localized: "указано вами"))
+        } else if let reset = model.oilService.resetSeenAt {
+            parts.append(String(localized: "\(reset.formatted(date: .numeric, time: .omitted)), по сбросу счётчика"))
+        } else if let interval = model.serviceIntervalKm {
+            parts.append(String(localized: "по расчёту, интервал машины \(interval.formatted()) км"))
         }
+        if let own = model.ownOilInterval { parts.append(String(localized: "свой интервал \(own.formatted()) км")) }
         return parts.joined(separator: " · ")
     }
 
@@ -346,13 +352,13 @@ private struct HealthCard: View {
             DetailRow("Замер", model.oilSettled.map { $0.date.formatted(date: .abbreviated, time: .shortened) })
             DetailRow("Обычный объём", model.oilBaselineL.map { String(localized: "\(one($0)) л") })
             DetailRow("Температура", model.oilC.map { "\(Int($0)) °C" })
-            // «До ТО» — заводской показатель машины, всегда (решение владельца 22.11). Свой интервал включён —
-            // ниже ещё строка «До замены масла» с подписью, какой интервал установлен.
+            // «До ТО» — число машины, всегда (решение владельца 22.11, подтверждено 12.12). Со своим интервалом —
+            // «До замены масла»: пробег последнего ТО программа считает сама по рынку машины (решение 12.12.2026).
             DetailRow("До ТО", h.serviceKm.map { String(localized: "\($0.formatted()) км") })
-            if let left = model.ownOilRemainingKm, let own = model.ownOilInterval {
-                DetailRow("До замены масла", String(localized: "\(left.formatted()) км"))
-                Caption(ownCaption(own))
+            if model.ownOilInterval != nil {
+                DetailRow("До замены масла", model.ownOilRemainingKm.map { String(localized: "\($0.formatted()) км") })
             }
+            if let c = serviceCaption { Caption(c) }
             if let cut = model.serviceShortenedKm {
                 DetailRow("Машина сократила интервал", String(localized: "на \(cut.formatted()) км"))
                 Caption(String(localized: "возможно, из-за топлива в масле"))

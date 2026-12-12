@@ -60,43 +60,99 @@ final class OilStillTests: XCTestCase {
     }
 }
 
-/// Сервисный интервал: данные машины 21–22.11.2026 и пробег последнего ТО по документам сервиса (162 671 км).
+/// Последнее ТО: рынок машины (по умолчанию Россия, 13 000), расчёт без вопросов, ручной ввод — запасной (12.12.2026).
 final class OilServiceTests: XCTestCase {
     private let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    func testBaselineMatchesServiceRecord() {
-        var s = OilService.State()
-        XCTAssertEqual(OilService.update(&s, remainingKm: 10_782, odometerKm: 164_890, now: now), .baseline)
-        XCTAssertEqual(s.serviceOdometerKm, 162_672, "по документам сервиса — 162 671 км")
-        XCTAssertEqual(OilService.sinceServiceKm(s, remainingKm: 10_782, odometerKm: 164_890), 2_218)
-        // Дальше счётчик и одометр идут вместе — сокращения нет.
-        XCTAssertEqual(OilService.update(&s, remainingKm: 10_769, odometerKm: 164_903, now: now), .none)
-        XCTAssertNil(OilService.shortenedKm(s, remainingKm: 10_769, odometerKm: 164_903))
-        XCTAssertEqual(OilService.sinceServiceKm(s, remainingKm: 10_769, odometerKm: 164_903), 2_231)
-    }
-
-    func testResetAtServiceIsDetected() {
-        var s = OilService.State()
-        _ = OilService.update(&s, remainingKm: 120, odometerKm: 175_550, now: now)
-        let later = now.addingTimeInterval(86_400)
-        XCTAssertEqual(OilService.update(&s, remainingKm: 12_995, odometerKm: 175_560, now: later), .reset)
-        XCTAssertEqual(s.serviceOdometerKm, 175_555)
-        XCTAssertEqual(s.serviceDate, later)
-        XCTAssertEqual(s.intervalKm, 13_000)
-    }
-
-    func testShortenedByCarIsShown() {
+    func testRussiaDefaultMatchesOwnersServiceRecord() {
+        // Машина владельца 22.11.2026: счётчик 10 782 при 164 890 км, ТО по документам — 162 671 км.
         var s = OilService.State()
         _ = OilService.update(&s, remainingKm: 10_782, odometerKm: 164_890, now: now)
-        // Проехали 1 000 км, а счётчик ушёл на 1 800 — машина сократила интервал на 800.
-        XCTAssertEqual(OilService.shortenedKm(s, remainingKm: 8_982, odometerKm: 165_890), 800)
-        XCTAssertEqual(OilService.sinceServiceKm(s, remainingKm: 8_982, odometerKm: 165_890), 3_218, "по одометру — настоящий пробег")
+        XCTAssertEqual(OilService.intervalKm(s, market: .russia), 13_000)
+        XCTAssertEqual(OilService.sinceServiceKm(s, market: .russia, remainingKm: 10_782, odometerKm: 164_890), 2_218)
+        XCTAssertEqual(OilService.serviceOdometerKm(s, market: .russia, remainingKm: 10_782, odometerKm: 164_890), 162_672)
     }
 
-    func testWithoutOdometerUsesCounter() {
-        let s = OilService.State()
-        XCTAssertEqual(OilService.sinceServiceKm(s, remainingKm: 10_766, odometerKm: nil), 2_234)
-        XCTAssertNil(OilService.sinceServiceKm(s, remainingKm: nil, odometerKm: nil))
+    func testFriendsCarOwnInterval() {
+        // Знакомый 12.12: до ТО 7 124, свой интервал 7 000; по расчёту — ТО на 65 618 км.
+        var s = OilService.State()
+        _ = OilService.update(&s, remainingKm: 7_124, odometerKm: 71_494, now: now)
+        XCTAssertEqual(OilService.serviceOdometerKm(s, market: .russia, remainingKm: 7_124, odometerKm: 71_494), 65_618)
+        XCTAssertEqual(OilService.ownRemainingKm(s, market: .russia, ownIntervalKm: 7_000, remainingKm: 7_124, odometerKm: 71_494), 1_124)
+        XCTAssertNil(OilService.ownRemainingKm(s, market: .russia, ownIntervalKm: nil, remainingKm: 7_124, odometerKm: 71_494))
+    }
+
+    func testWestMarketUses26000() {
+        var s = OilService.State()
+        _ = OilService.update(&s, remainingKm: 9_000, odometerKm: 71_400, now: now)
+        XCTAssertEqual(OilService.sinceServiceKm(s, market: .west, remainingKm: 9_000, odometerKm: 71_400), 17_000)
+        XCTAssertEqual(OilService.serviceOdometerKm(s, market: .west, remainingKm: 9_000, odometerKm: 71_400), 54_400)
+        XCTAssertFalse(OilService.shouldSwitchToWest(s, market: .west))
+    }
+
+    func testCounterAbove13000SwitchesTo26000() {
+        var s = OilService.State()
+        _ = OilService.update(&s, remainingKm: 21_400, odometerKm: 71_400, now: now)
+        XCTAssertTrue(OilService.shouldSwitchToWest(s, market: .russia))
+        XCTAssertEqual(OilService.intervalKm(s, market: .russia), 26_000, "считается по 26 000 и до переключения")
+        XCTAssertEqual(OilService.serviceOdometerKm(s, market: .russia, remainingKm: 21_400, odometerKm: 71_400), 66_800)
+        // Дальше счётчик ниже 13 000 — интервал остаётся 26 000 (запомнен наибольший).
+        _ = OilService.update(&s, remainingKm: 12_000, odometerKm: 80_800, now: now)
+        XCTAssertEqual(OilService.intervalKm(s, market: .west), 26_000)
+        XCTAssertEqual(OilService.sinceServiceKm(s, market: .west, remainingKm: 12_000, odometerKm: 80_800), 14_000)
+    }
+
+    func testAbove26000Uses34000AndAbove34000Unknown() {
+        var s = OilService.State()
+        _ = OilService.update(&s, remainingKm: 30_000, odometerKm: 10_000, now: now)
+        XCTAssertEqual(OilService.intervalKm(s, market: .west), 34_000)
+        var u = OilService.State()
+        _ = OilService.update(&u, remainingKm: 40_000, odometerKm: 10_000, now: now)
+        XCTAssertNil(OilService.intervalKm(u, market: .west))
+        XCTAssertNil(OilService.sinceServiceKm(u, market: .west, remainingKm: 40_000, odometerKm: 10_000))
+    }
+
+    func testManualEntryOverridesAndResetReturnsToCounter() {
+        var s = OilService.State()
+        _ = OilService.update(&s, remainingKm: 120, odometerKm: 175_550, now: now)
+        OilService.enter(&s, odometerKm: 162_000, date: nil, now: now)
+        XCTAssertEqual(OilService.sinceServiceKm(s, market: .russia, remainingKm: 120, odometerKm: 175_550), 13_550)
+        XCTAssertEqual(OilService.serviceOdometerKm(s, market: .russia, remainingKm: 120, odometerKm: 175_550), 162_000)
+        // Новое ТО в сервисе: ручная запись про прошлое ТО — отменяется, снова расчёт по счётчику.
+        XCTAssertEqual(OilService.update(&s, remainingKm: 12_995, odometerKm: 175_560, now: now), .reset)
+        XCTAssertNil(s.last)
+        XCTAssertEqual(OilService.serviceOdometerKm(s, market: .russia, remainingKm: 12_995, odometerKm: 175_560), 175_555)
+        OilService.enter(&s, odometerKm: 175_552, date: now, now: now)
+        OilService.clearManual(&s)
+        XCTAssertNil(s.last)
+    }
+
+    func testEntryChecks() {
+        XCTAssertEqual(OilService.problem(odometerKm: nil, currentOdometerKm: 71_400), .empty)
+        XCTAssertEqual(OilService.problem(odometerKm: 0, currentOdometerKm: 71_400), .empty)
+        XCTAssertEqual(OilService.problem(odometerKm: 74_000, currentOdometerKm: 71_400), .aboveOdometer(71_400))
+        XCTAssertNil(OilService.problem(odometerKm: 64_980, currentOdometerKm: 71_400))
+        XCTAssertNil(OilService.problem(odometerKm: 64_980, currentOdometerKm: nil), "одометр неизвестен — не проверяем")
+    }
+
+    func testShortenedByCarFromFirstReading() {
+        var s = OilService.State()
+        _ = OilService.update(&s, remainingKm: 10_782, odometerKm: 164_890, now: now)
+        XCTAssertNil(OilService.shortenedKm(s, remainingKm: 10_769, odometerKm: 164_903), "идут вместе — сокращения нет")
+        // Проехали 1 000 км, а счётчик ушёл на 1 800 — машина сократила интервал на 800.
+        XCTAssertEqual(OilService.shortenedKm(s, remainingKm: 8_982, odometerKm: 165_890), 800)
+        _ = OilService.update(&s, remainingKm: 12_995, odometerKm: 166_000, now: now)
+        XCTAssertNil(OilService.shortenedKm(s, remainingKm: 12_900, odometerKm: 166_095), "после сброса отсчёт заново")
+    }
+
+    func testOldSavedStatesDecode() throws {
+        let v18 = #"{"intervalKm":13000,"lastRemainingKm":7124,"serviceOdometerKm":65618}"#
+        let a = try JSONDecoder().decode(OilService.State.self, from: Data(v18.utf8))
+        XCTAssertNil(a.last)
+        XCTAssertEqual(a.peakRemainingKm, 7_124)
+        let v19 = #"{"lastRemainingKm":7124,"past":[],"last":{"odometerKm":64980,"savedAt":0}}"#
+        let b = try JSONDecoder().decode(OilService.State.self, from: Data(v19.utf8))
+        XCTAssertEqual(b.last?.odometerKm, 64_980, "ручная запись сборки 19 сохраняется")
     }
 }
 

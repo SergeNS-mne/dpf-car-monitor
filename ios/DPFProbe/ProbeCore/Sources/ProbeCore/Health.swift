@@ -174,68 +174,170 @@ public enum HealthStatus: String, Codable, Sendable, Comparable {
     public static func < (a: HealthStatus, b: HealthStatus) -> Bool { a.rank < b.rank }
 }
 
-/// Пороги вкладки «Состояние». Предварительные: по руководству JLR, порогам Ford и одной поездке 21.11.2026;
-/// уточняются по журналам.
-/// Сервисный интервал машины: счётчик ЭБУ «Пробег до ТО» (`0396`) и одометр (`DD01`).
-/// Проверено 22.11.2026 по журналам: счётчик убывает ровно на пройденные км (21.11 одометр +44 км — счётчик −45)
-/// и не меняется сам по себе; при ТО сервис сбрасывает его на полный интервал. У этой машины интервал 13 000 км:
-/// последнее ТО по документам сервиса — 162 671 км, 22.11 при одометре ≈ 164 890 км счётчик показал 10 782 =
-/// 13 000 − 2 219 (совпало до 1 км). Машина может сократить остаток (топливо в масле, JLR SSM72769) — тогда
-/// «с момента ТО по счётчику» станет больше, чем по одометру.
+/// Последнее ТО и сервисный интервал (решения владельца 12.12.2026).
+///
+/// Машина отдаёт только счётчик «Пробег до ТО» (`0396`) и одометр (`DD01`); пробега и даты ТО среди известных
+/// параметров нет (OBDb, руководство L494 2017, 413-09). При ТО сервис сбрасывает счётчик на интервал рынка машины:
+/// Россия — 13 000 км (российские сервисы JLR; совпало с машиной владельца до 1 км), Европа, Великобритания, США —
+/// 26 000 км (L494 дизель, 16 000 миль), у части машин США после обновления блока (бюллетень JLR N289) — 34 000 км.
+///
+/// Поэтому: рынок выбирает владелец (по умолчанию Россия), «пройдено с ТО» = интервал − счётчик, без вопросов.
+/// Счётчик показал больше интервала — интервал больше: берётся следующий по документации (13 000 → 26 000 → 34 000),
+/// выбор «Россия» сам переключается на «Европу». Больше 34 000 — интервал неизвестен, пробег ТО не считается.
+/// Владелец может указать пробег ТО вручную (из книжки) — тогда «пройдено» = одометр − указанный пробег. Сброс счётчика
+/// в сервисе (новое ТО) отменяет ручную запись: дальше снова расчёт по счётчику.
+/// Счётчик проверен 22.11.2026: убывает ровно на пройденные км. Машина может сократить остаток (топливо в масле,
+/// JLR SSM72769) — тогда «пройдено» по счётчику больше настоящего, «до замены масла» — с запасом.
 public enum OilService {
-    public static let defaultIntervalKm = 13_000
     /// Рост счётчика больше чем на столько — сброс при ТО (сам по себе счётчик только убывает; запас — на сбой чтения).
     public static let resetJumpKm = 1_000
     /// Сокращение интервала машиной показываем от 100 км: счётчик и одометр расходятся на 1–2 км из-за округления.
     public static let shortenedShowKm = 100
     /// Свой интервал замены масла: меньше или больше — скорее опечатка (750 вместо 7500).
     public static let ownIntervalRange = 1_000...30_000
+    /// Интервалы ТО по документации, по возрастанию.
+    public static let documentedIntervalsKm = [13_000, 26_000, 34_000]
 
-    public struct State: Codable, Equatable, Sendable {
-        /// Полный интервал машины (растёт, если счётчик покажет больше — другой интервал в блоке).
-        public var intervalKm: Int = OilService.defaultIntervalKm
-        /// Последнее прочитанное значение счётчика — чтобы заметить сброс.
-        public var lastRemainingKm: Int?
-        /// Одометр в момент последнего ТО (вычислен по счётчику или записан при замеченном сбросе).
-        public var serviceOdometerKm: Int?
-        /// Дата ТО — только если сброс заметило приложение.
-        public var serviceDate: Date?
-        public init() {}
+    /// Для какого рынка выпущена машина (где куплена новой). По умолчанию — Россия.
+    public enum Market: String, Codable, CaseIterable, Sendable {
+        case russia
+        /// Европа, Великобритания, США.
+        case west
+        public var intervalKm: Int { self == .russia ? 13_000 : 26_000 }
     }
 
-    public enum Event: String, Equatable, Sendable { case none, baseline, reset }
+    /// ТО, указанное владельцем вручную: пробег обязателен, дата — по желанию.
+    public struct Record: Codable, Equatable, Sendable {
+        public var odometerKm: Int
+        public var date: Date?
+        /// Когда владелец сохранил запись.
+        public var savedAt: Date
+        public init(odometerKm: Int, date: Date?, savedAt: Date) {
+            self.odometerKm = odometerKm; self.date = date; self.savedAt = savedAt
+        }
+    }
 
-    /// Новое чтение группы «Масло». `baseline` — пробег последнего ТО вычислен впервые; `reset` — замечено новое ТО.
+    public struct State: Codable, Equatable, Sendable {
+        /// Пробег ТО, указанный вручную; nil — расчёт по счётчику.
+        public var last: Record?
+        /// Последнее прочитанное значение счётчика — чтобы заметить сброс.
+        public var lastRemainingKm: Int?
+        /// Наибольшее значение счётчика с последнего сброса (или с установки) — по нему видно, что интервал больше.
+        public var peakRemainingKm: Int?
+        /// Когда приложение заметило сброс счётчика (новое ТО).
+        public var resetSeenAt: Date?
+        /// Точка отсчёта для «машина сократила интервал»: счётчик и одометр с первого чтения (или со сброса).
+        public var refRemainingKm: Int?
+        public var refOdometerKm: Int?
+        public init() {}
+
+        enum CodingKeys: String, CodingKey {
+            case last, lastRemainingKm, peakRemainingKm, resetSeenAt, refRemainingKm, refOdometerKm
+        }
+        /// Ключи прошлых сборок (`serviceOdometerKm`, `intervalKm`, `past`, `resetSeenOdometerKm`) игнорируются.
+        public init(from decoder: Decoder) throws {
+            let c = try decoder.container(keyedBy: CodingKeys.self)
+            last = try c.decodeIfPresent(Record.self, forKey: .last)
+            lastRemainingKm = try c.decodeIfPresent(Int.self, forKey: .lastRemainingKm)
+            peakRemainingKm = try c.decodeIfPresent(Int.self, forKey: .peakRemainingKm) ?? lastRemainingKm
+            resetSeenAt = try c.decodeIfPresent(Date.self, forKey: .resetSeenAt)
+            refRemainingKm = try c.decodeIfPresent(Int.self, forKey: .refRemainingKm)
+            refOdometerKm = try c.decodeIfPresent(Int.self, forKey: .refOdometerKm)
+        }
+    }
+
+    public enum Event: String, Equatable, Sendable { case none, reset }
+
+    /// Новое чтение группы «Масло». `reset` — счётчик вырос больше чем на 1 000 км: в сервисе его сбросили;
+    /// ручная запись ТО отменяется (она про прошлое ТО), дальше — расчёт по счётчику.
     public static func update(_ s: inout State, remainingKm r: Int?, odometerKm o: Int?, now: Date) -> Event {
         guard let r else { return .none }
-        if r > s.intervalKm { s.intervalKm = Int((Double(r) / 100).rounded(.up)) * 100 }
         var ev = Event.none
         if let p = s.lastRemainingKm, r > p + resetJumpKm {
-            s.serviceOdometerKm = o.map { $0 - (s.intervalKm - r) }
-            s.serviceDate = now
+            s.resetSeenAt = now
+            s.last = nil
+            s.peakRemainingKm = r
+            s.refRemainingKm = o == nil ? nil : r
+            s.refOdometerKm = o
             ev = .reset
-        } else if s.serviceOdometerKm == nil, let o {
-            s.serviceOdometerKm = o - (s.intervalKm - r)
-            ev = .baseline
+        } else {
+            s.peakRemainingKm = max(s.peakRemainingKm ?? r, r)
+            if s.refRemainingKm == nil, let o {
+                s.refRemainingKm = r
+                s.refOdometerKm = o
+            }
         }
         s.lastRemainingKm = r
         return ev
     }
 
-    /// Пройдено с ТО: по одометру (настоящий пробег), если он известен, иначе по счётчику (интервал − остаток).
-    public static func sinceServiceKm(_ s: State, remainingKm r: Int?, odometerKm o: Int?) -> Int? {
-        if let o, let base = s.serviceOdometerKm { return max(0, o - base) }
-        return r.map { max(0, s.intervalKm - $0) }
+    /// Интервал машины для расчёта: интервал выбранного рынка, а если счётчик показывал больше — следующий
+    /// по документации. nil — счётчик больше 34 000, интервал неизвестен.
+    public static func intervalKm(_ s: State, market: Market) -> Int? {
+        let need = max(market.intervalKm, s.peakRemainingKm ?? 0)
+        return documentedIntervalsKm.first { $0 >= need }
     }
 
-    /// На сколько машина сократила интервал (счётчик ушёл дальше одометра); nil — не сокращала или неизвестно.
+    /// Выбран рынок «Россия», а счётчик показал больше 13 000 — машина не российская, переключить на «Европу».
+    public static func shouldSwitchToWest(_ s: State, market: Market) -> Bool {
+        market == .russia && (s.peakRemainingKm ?? 0) > Market.russia.intervalKm
+    }
+
+    /// Пройдено с последнего ТО: от пробега, указанного вручную (по одометру), иначе интервал − счётчик.
+    public static func sinceServiceKm(_ s: State, market: Market, remainingKm r: Int?, odometerKm o: Int?) -> Int? {
+        if let last = s.last {
+            guard let o else { return nil }
+            return max(0, o - last.odometerKm)
+        }
+        guard let r, let interval = intervalKm(s, market: market) else { return nil }
+        return max(0, interval - r)
+    }
+
+    /// Пробег последнего ТО: указанный вручную или одометр − пройдено с ТО.
+    public static func serviceOdometerKm(_ s: State, market: Market, remainingKm r: Int?, odometerKm o: Int?) -> Int? {
+        if let last = s.last { return last.odometerKm }
+        guard let o, let since = sinceServiceKm(s, market: market, remainingKm: r, odometerKm: o) else { return nil }
+        return o - since
+    }
+
+    /// Осталось до замены масла по своему интервалу (меньше нуля — просрочено).
+    public static func ownRemainingKm(_ s: State, market: Market, ownIntervalKm: Int?, remainingKm r: Int?, odometerKm o: Int?) -> Int? {
+        guard let own = ownIntervalKm,
+              let since = sinceServiceKm(s, market: market, remainingKm: r, odometerKm: o) else { return nil }
+        return own - since
+    }
+
+    /// На сколько машина сократила интервал с точки отсчёта (счётчик убыл больше, чем проехали); nil — не сокращала.
     public static func shortenedKm(_ s: State, remainingKm r: Int?, odometerKm o: Int?) -> Int? {
-        guard let r, let o, let base = s.serviceOdometerKm else { return nil }
-        let d = (s.intervalKm - r) - (o - base)
+        guard let r, let o, let r0 = s.refRemainingKm, let o0 = s.refOdometerKm else { return nil }
+        let d = (r0 - r) - (o - o0)
         return d >= shortenedShowKm ? d : nil
     }
+
+    public enum EntryProblem: Equatable, Sendable {
+        case empty
+        /// Больше, чем сейчас на одометре.
+        case aboveOdometer(Int)
+    }
+
+    /// Проверка пробега ТО, введённого вручную.
+    public static func problem(odometerKm km: Int?, currentOdometerKm o: Int?) -> EntryProblem? {
+        guard let km, km > 0 else { return .empty }
+        if let o, km > o { return .aboveOdometer(o) }
+        return nil
+    }
+
+    /// Сохранить пробег ТО, указанный вручную (новый или исправленный).
+    public static func enter(_ s: inout State, odometerKm km: Int, date: Date?, now: Date) {
+        s.last = Record(odometerKm: km, date: date, savedAt: now)
+    }
+
+    /// Вернуть расчёт по счётчику.
+    public static func clearManual(_ s: inout State) { s.last = nil }
 }
 
+/// Пороги вкладки «Состояние». Предварительные: по руководству JLR, порогам Ford и одной поездке 21.11.2026;
+/// уточняются по журналам.
 public enum HealthRules {
     /// «Задано → факт» (турбина, EGR), процентные пункты. Пороги по поездкам 21.11.2026 (87 чтений каждого):
     /// EGR факт стабильно на 2–4 выше заданного, турбина ±0,4; одиночные скачки до 13 — при разгоне
