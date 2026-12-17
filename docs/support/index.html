@@ -7,13 +7,21 @@ main{max-width:720px;margin:0 auto;padding:40px 20px 64px}header{display:flex;ga
 header img{width:56px;height:56px;border-radius:13px}header h1{font-size:22px;margin:0}header p{margin:2px 0 0;color:var(--muted);font-size:15px}
 nav{display:flex;gap:16px;margin:0 0 28px;font-size:15px}a{color:var(--accent)}
 h2{font-size:21px;margin:36px 0 6px}.meta{color:var(--muted);font-size:15px;margin:0 0 14px}.lead{margin:0 0 12px}
-ol{padding-left:22px}li{margin:0 0 10px}hr{border:0;border-top:1px solid var(--line);margin:40px 0}footer{color:var(--muted);font-size:14px;margin-top:40px}</style></head>
+ol{padding-left:22px}li{margin:0 0 10px}li ol{margin:8px 0}li li{margin:0 0 6px}a{overflow-wrap:anywhere}hr{border:0;border-top:1px solid var(--line);margin:40px 0}footer{color:var(--muted);font-size:14px;margin-top:40px}</style></head>
 <body><main>
 <header><img src="../icon.png" alt=""><div><h1>DPF Car Monitor</h1><p>iPhone · OBD-II · Bluetooth LE</p></div></header>
 <nav><a href="#ru">Русский</a><a href="#en">English</a><a href="../privacy/">Политика конфиденциальности / Privacy Policy</a></nav>
 <section id="ru" lang="ru"><h2>Поддержка</h2>
 <p class="meta">Вопросы, ошибки, пожелания: <a href="mailto:serge.st@yahoo.com">serge.st@yahoo.com</a>. Отвечаем по-русски и по-английски.</p>
 <ol>
+<li id="install"><strong>Как установить.</strong> Приложения пока нет в App Store. Его ставят через TestFlight — бесплатное приложение Apple для новых программ. Нужен iPhone с iOS 18 или новее.
+<ol>
+<li>Установите из App Store приложение <strong>TestFlight</strong>.</li>
+<li>На iPhone откройте эту ссылку в <strong>Safari</strong>: <a href="https://testflight.apple.com/join/DCMa28cp">https://testflight.apple.com/join/DCMa28cp</a></li>
+<li>Нажмите на странице кнопку <strong>«View in TestFlight»</strong>.</li>
+<li>В TestFlight нажмите <strong>«Принять»</strong>, потом <strong>«Установить»</strong>.</li>
+</ol>
+<strong>Если TestFlight пишет «Готово к тестированию» и просит код</strong> — код не нужен. Просто снова откройте ссылку в Safari (шаг 2).</li>
 <li><strong>Что нужно.</strong> iPhone с iOS 18 или новее и OBD-адаптер Bluetooth LE с командами ELM327 (проверено на Vgate vLinker FD+). Адаптеры с классическим Bluetooth и Wi-Fi не поддерживаются.</li>
 <li><strong>Какие машины.</strong> Проверено на Range Rover Sport L494 3.0 TDV6. На других Land Rover и Jaguar с дизелями TDV6/SDV6 должно работать; заводские показатели, которые машина не отдаёт, показываются как «—».</li>
 <li><strong>Первое подключение.</strong> Заведите двигатель, откройте приложение → Настройки → «Найти адаптер» → выберите адаптер → «Включить мониторинг». Разрешите Bluetooth и уведомления.</li>
@@ -25,6 +33,14 @@ ol{padding-left:22px}li{margin:0 0 10px}hr{border:0;border-top:1px solid var(--l
 <section id="en" lang="en"><h2>Support</h2>
 <p class="meta">Questions, bugs, suggestions: <a href="mailto:serge.st@yahoo.com">serge.st@yahoo.com</a>. We answer in English and Russian.</p>
 <ol>
+<li id="install-en"><strong>How to install.</strong> The app is not in the App Store yet. You install it through TestFlight, Apple's free app for new apps. You need an iPhone with iOS 18 or later.
+<ol>
+<li>Install <strong>TestFlight</strong> from the App Store.</li>
+<li>On your iPhone, open this link in <strong>Safari</strong>: <a href="https://testflight.apple.com/join/DCMa28cp">https://testflight.apple.com/join/DCMa28cp</a></li>
+<li>Tap <strong>"View in TestFlight"</strong> on the page.</li>
+<li>In TestFlight, tap <strong>"Accept"</strong>, then <strong>"Install"</strong>.</li>
+</ol>
+<strong>If TestFlight says "Ready to Test" and asks for a code</strong>, you don't need one. Just open the link in Safari again (step 2).</li>
 <li><strong>Requirements.</strong> An iPhone with iOS 18 or later and a Bluetooth LE OBD adapter with ELM327 commands (tested with Vgate vLinker FD+). Classic Bluetooth and Wi-Fi adapters are not supported.</li>
 <li><strong>Cars.</strong> Tested on a Range Rover Sport L494 3.0 TDV6. Other Land Rover and Jaguar cars with TDV6/SDV6 diesels should work; manufacturer-specific values the car does not report are shown as "—".</li>
 <li><strong>First connection.</strong> Start the engine, open the app → Settings → "Find adapter" → pick your adapter → "Start monitoring". Allow Bluetooth and notifications.</li>
