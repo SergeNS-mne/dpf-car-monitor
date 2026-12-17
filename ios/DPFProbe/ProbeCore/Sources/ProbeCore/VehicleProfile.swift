@@ -26,6 +26,8 @@ public struct VehicleProfile: Codable, Equatable, Sendable {
     /// Главный экран DPF (шаг 2, 02.12.2026): блоки и команды основного опроса по кругу; команда с `everySeconds` —
     /// не каждый круг, а раз в столько секунд (пробег с регенерации). nil — старый файл профиля без раздела.
     public var dpf: [Group]?
+    /// Где стоят датчики температуры выхлопа (номера в `0178`) — для оценки катализатора при прожиге (с 15.12.2026).
+    public var exhaustSensors: ExhaustSensorPositions?
 
     public struct Applicability: Codable, Equatable, Sendable {
         public var model: String
@@ -244,6 +246,8 @@ extension HealthSnapshot {
         case "chargeAirC": chargeAirC = v
         case "shutoffDesired": shutoffDesired = v
         case "shutoffActual": shutoffActual = v
+        case "throttleDesired": throttleDesired = v
+        case "throttleActual": throttleActual = v
         case "egrDesired": egrDesired = v
         case "egrActual": egrActual = v
         case "bypassCommand": bypassCommand = v
@@ -307,6 +311,8 @@ extension HealthSnapshot {
         if !same(chargeAirC, o.chargeAirC) { out.append("chargeAirC") }
         if !same(shutoffDesired, o.shutoffDesired) { out.append("shutoffDesired") }
         if !same(shutoffActual, o.shutoffActual) { out.append("shutoffActual") }
+        if !same(throttleDesired, o.throttleDesired) { out.append("throttleDesired") }
+        if !same(throttleActual, o.throttleActual) { out.append("throttleActual") }
         if !same(egrDesired, o.egrDesired) { out.append("egrDesired") }
         if !same(egrActual, o.egrActual) { out.append("egrActual") }
         if !same(bypassCommand, o.bypassCommand) { out.append("bypassCommand") }

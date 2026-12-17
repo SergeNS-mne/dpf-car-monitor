@@ -28,6 +28,8 @@ final class ELMSession {
     private var seq = 0
     /// Последняя отправленная команда — чтобы правильно скрывать опоздавшие ответы.
     private var lastSentCommand: String?
+    /// Оборванные команды, на которые адаптер ещё может договорить, — их ответ не чужой.
+    private var ownLate = OwnLateReplies()
 
     var onEvent: ((String, [String: Any]) -> Void)?
 
@@ -41,7 +43,9 @@ final class ELMSession {
         for raw in assembler.append(data) {
             guard let f = inFlight else {
                 // Опоздавший ответ, который нельзя надёжно приписать команде: содержимое не пишем (только длину).
-                onEvent?("elm_unsolicited", ["length": raw.count, "after": lastSentCommand ?? ""])
+                // `own_late` — пришёл вскоре после обрыва своей команды: скорее всего, ответ на неё, а не чужой.
+                let own = ownLate.claim(at: now())
+                onEvent?("elm_unsolicited", ["length": raw.count, "after": lastSentCommand ?? "", "own_late": own])
                 continue
             }
             inFlight = nil
@@ -84,6 +88,7 @@ final class ELMSession {
     private func expire(_ s: Int) {
         guard let f = inFlight, f.seq == s else { return }
         inFlight = nil
+        ownLate.expect(at: now())
         f.continuation.resume(returning: Result(
             seq: f.seq, command: f.command, raw: assembler.pending, reply: nil,
             latencyMs: Int((now() - f.startedAt) * 1000), failure: "timeout"))
@@ -99,6 +104,7 @@ final class ELMSession {
     func cancelAll(reason: String) {
         if let f = inFlight {
             inFlight = nil
+            ownLate.expect(at: now())
             f.continuation.resume(returning: Result(
                 seq: f.seq, command: f.command, raw: "", reply: nil,
                 latencyMs: Int((now() - f.startedAt) * 1000), failure: reason))

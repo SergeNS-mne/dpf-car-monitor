@@ -194,6 +194,9 @@ final class BLELink: NSObject {
         return connected.contains { $0.identifier == id }
     }
 
+    /// Bluetooth включён и готов: только тогда iOS может честно сказать, подключён ли адаптер к другому приложению.
+    var isBluetoothReady: Bool { central?.state == .poweredOn }
+
     /// То же, но без перестраховки: true, только когда Bluetooth включён и iOS прямо говорит, что адаптер
     /// подключён к этому iPhone не нами. Для решения при включении мониторинга — неизвестное состояние
     /// Bluetooth (сразу после запуска приложения) не должно отправлять в ожидание.

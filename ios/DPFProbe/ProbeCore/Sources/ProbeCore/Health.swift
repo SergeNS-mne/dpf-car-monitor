@@ -30,6 +30,11 @@ public struct HealthSnapshot: Codable, Equatable, Sendable {
     /// на машине не проверены, масштаб — предположение (см. `HealthDecoder.percentByLength`). У одной турбины — nil.
     public var shutoffDesired: Double?
     public var shutoffActual: Double?
+    /// Дроссельная заслонка на впуске: задано / фактическое (относительное) положение, %. Стандартный PID `016C`
+    /// (SAE J1979 0x6C, заслонка A). Машина отвечает (проба 13.11.2026, двигатель заглушен: 03 00 00 00 00);
+    /// на ходу ещё не проверено — пока только в журнал, без оценки.
+    public var throttleDesired: Double?
+    public var throttleActual: Double?
     // EGR
     public var egrDesired: Double?
     public var egrActual: Double?
@@ -67,7 +72,7 @@ public struct HealthGroup: Equatable, Sendable {
 
     public static let all: [HealthGroup] = [
         HealthGroup(id: "oil", header: "7E0", commands: ["2203E6", "2203F2", "220396", "22DD01", "22051D", "220522", "22F442"]),
-        HealthGroup(id: "turbo", header: "7E0", commands: ["2203E0", "220347", "0170", "0166", "22051C", "2203F0", "2203F1"]),
+        HealthGroup(id: "turbo", header: "7E0", commands: ["2203E0", "220347", "0170", "0166", "22051C", "2203F0", "2203F1", "016C"]),
         HealthGroup(id: "egr", header: "7E0", commands: ["2203FB", "22052E", "2203C5", "016B"]),
         HealthGroup(id: "fuel", header: "7E0", commands: ["22061B", "2203DC", "0123"]),
         HealthGroup(id: "gearbox", header: "7E1", commands: ["221E65", "221E66", "221E71"]),
@@ -108,6 +113,10 @@ public enum HealthDecoder {
         // Заслонка второй турбины — не проверено ни на одной машине (у машины владельца одна турбина, ответ 7F 22 31).
         case "2203F0": s.shutoffDesired = percentByLength(d)
         case "2203F1": s.shutoffActual = percentByLength(d)
+        case "016C":   // J1979 0x6C: A — поддержка (бит 0 — задано A, бит 1 — положение A), B — задано A, C — положение A
+            guard d.count >= 3 else { return false }
+            s.throttleDesired = d[0] & 0x01 != 0 ? pct(1) : nil
+            s.throttleActual = d[0] & 0x02 != 0 ? pct(2) : nil
         case "2203FB": s.egrDesired = pct()
         case "22052E": s.egrActual = pct()
         case "2203C5": s.bypassCommand = pct()

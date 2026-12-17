@@ -59,7 +59,7 @@ final class VehicleProfileTests: XCTestCase {
         var s = HealthSnapshot()
         s.oilLevelMM = -1; s.oilVolumeL = -1; s.serviceKm = -1; s.odometerKm = -1; s.headC = -1; s.fuelC = -1; s.ecuVolts = -1
         s.vaneDesired = -1; s.vaneActual = -1; s.boostDesiredKPa = -1; s.boostActualKPa = -1; s.mafGs = -1; s.chargeAirC = -1
-        s.shutoffDesired = -1; s.shutoffActual = -1
+        s.shutoffDesired = -1; s.shutoffActual = -1; s.throttleDesired = -1; s.throttleActual = -1
         s.egrDesired = -1; s.egrActual = -1; s.bypassCommand = -1; s.bypassPosition = -1; s.egrGasC = -1
         s.injectorTrimsMg = [-1, -1, -1, -1, -1, -1]; s.railDesiredMPa = -1; s.railActualMPa = -1
         s.overheatsATF = -1; s.overheatsOil = -1; s.overheatsCoolant = -1; s.rideMode = -1; s.heightFront = -1; s.heightRear = -1

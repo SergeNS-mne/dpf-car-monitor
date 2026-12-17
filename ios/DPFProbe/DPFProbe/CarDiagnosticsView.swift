@@ -89,12 +89,12 @@ struct CarDiagnosticsView: View {
             if ProcessInfo.processInfo.arguments.contains("-expandVIN") { vinExpanded = true }
             // Скриншоты с Mac: `-openReport` — сразу последний отчёт.
             if ProcessInfo.processInfo.arguments.contains("-openReport"), let id = model.reports.first?.id { path = [id] }
-            // VIN — сразу при открытии, чтобы машина была видна до диагностики.
-            if model.storedVIN == nil { model.readVIN() }
+            // VIN — сразу при открытии, чтобы машина была видна до диагностики (сам — один раз за подключение).
+            model.readVINIfNeeded()
         }
         // Связь появилась, пока экран открыт, — прочитать VIN тогда.
         .onChange(of: model.canScanErrors) { _, can in
-            if can, model.storedVIN == nil { model.readVIN() }
+            if can { model.readVINIfNeeded() }
         }
     }
 

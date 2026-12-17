@@ -34,3 +34,34 @@ public struct ForeignReplyDetector {
 
     public mutating func reset() { times.removeAll() }
 }
+
+/// Свои опоздавшие ответы: команду оборвали (пауза опроса, тайм-аут), а адаптер всё равно договорил —
+/// ответ приходит без нашего запроса, как чужой. На каждую оборванную команду — не больше одного такого
+/// ответа и в первые секунды. Их нельзя считать признаком Car Scanner: у тестировщика 17.12.2026 приложение
+/// каждую секунду обрывало свою команду (круг чтения VIN), получало на неё ответ и через 10 с ставило себя
+/// на паузу «работает другое приложение», хотя Car Scanner был закрыт.
+public struct OwnLateReplies {
+    /// Сколько ждать опоздавший ответ после обрыва, с. По журналу 17.12 он приходил через 5–50 мс.
+    public static let defaultTTL: TimeInterval = 3
+
+    public let ttl: TimeInterval
+    private var deadlines: [TimeInterval] = []
+
+    public init(ttl: TimeInterval = defaultTTL) { self.ttl = ttl }
+
+    /// Сколько опоздавших ответов ещё ждём (без учёта срока).
+    public var pending: Int { deadlines.count }
+
+    /// Команду оборвали в момент `t` — может прийти один опоздавший ответ.
+    public mutating func expect(at t: TimeInterval) { deadlines.append(t + ttl) }
+
+    /// Пришёл ответ без запроса в момент `t`. true — это ждавшийся свой ответ (засчитан и снят).
+    public mutating func claim(at t: TimeInterval) -> Bool {
+        deadlines.removeAll { $0 < t }
+        guard !deadlines.isEmpty else { return false }
+        deadlines.removeFirst()
+        return true
+    }
+
+    public mutating func reset() { deadlines.removeAll() }
+}

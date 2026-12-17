@@ -25,6 +25,8 @@ public struct RegenRecord: Codable, Equatable, Identifiable, Sendable {
     public var kmAfterEnd: Double?
     /// true — ЭБУ засчитал (счётчик сбросился), false — прервана, не засчитана; nil — не проверяли.
     public var ecuCounted: Bool?
+    /// Как работал окислительный катализатор (с 15.12.2026; только если в профиле есть `exhaustSensors`).
+    public var catalyst: CatalystCheck?
 
     public init(start: Date, startObserved: Bool, end: Date?, endObserved: Bool,
                 sootStart: Double?, sootEnd: Double?, maxTempC: Double?, distanceKm: Double,
@@ -112,11 +114,18 @@ public struct RegenTracker: Sendable {
     private var lastSampleAt: Date?
     private var lastSoot: Double?
     private var gapStartedAt: Date?
+    /// Где стоят датчики выхлопа (из профиля); nil — катализатор не оцениваем.
+    public let exhaustPositions: ExhaustSensorPositions?
+    private var catalystSamples: [CatalystCheck.Sample] = []
+    /// Не больше стольких замеров на прожиг (≈ 1 замер в 2–3 с, прожиг до 20–30 мин).
+    public static let maxCatalystSamples = 2000
 
     /// Интервалы между опросами длиннее этого не учитываются в пробеге (был обрыв или пауза).
     public static let maxIntegrationStep: TimeInterval = 15
 
-    public init() {}
+    public init(exhaustPositions: ExhaustSensorPositions? = nil) {
+        self.exhaustPositions = exhaustPositions
+    }
 
     public mutating func begin(at t: Date, observed: Bool, soot: Double?, idleDeltaKPa: Double? = nil) {
         current = RegenRecord(start: t, startObserved: observed, end: nil, endObserved: true,
@@ -125,11 +134,16 @@ public struct RegenTracker: Sendable {
         lastSampleAt = t
         lastSoot = soot
         gapStartedAt = nil
+        catalystSamples = []
     }
 
     /// Свежие данные во время прожига. Пробег — по скорости, интегрированием между опросами.
-    public mutating func sample(at t: Date, speedKmh: Double?, tempC: Double?, soot: Double?) {
+    public mutating func sample(at t: Date, speedKmh: Double?, tempC: Double?, soot: Double?,
+                                temps: [Int: Double]? = nil) {
         guard var r = current else { return }
+        if exhaustPositions != nil, let temps, !temps.isEmpty, catalystSamples.count < Self.maxCatalystSamples {
+            catalystSamples.append(CatalystCheck.Sample(t: t.timeIntervalSince(r.start), temps: temps))
+        }
         if let prev = lastSampleAt, let v = speedKmh {
             let dt = t.timeIntervalSince(prev)
             if dt > 0, dt <= Self.maxIntegrationStep { r.distanceKm += v * dt / 3600 }
@@ -163,6 +177,10 @@ public struct RegenTracker: Sendable {
         r.end = t
         r.endObserved = gapStartedAt == nil
         r.sootEnd = soot ?? lastSoot
+        if let p = exhaustPositions {
+            r.catalyst = CatalystCheck.evaluate(catalystSamples, startObserved: r.startObserved, positions: p)
+        }
+        catalystSamples = []
         current = nil
         lastSampleAt = nil
         gapStartedAt = nil

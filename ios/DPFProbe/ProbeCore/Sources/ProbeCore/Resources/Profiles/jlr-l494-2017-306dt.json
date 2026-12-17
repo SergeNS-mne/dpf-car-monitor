@@ -220,6 +220,41 @@
               }
             }
           ]
+        },
+        {
+          "cmd": "016C",
+          "source": "SAE J1979 PID 0x6C: Commanded Throttle Actuator Control and Relative Throttle Position; A — поддержка, B — задано A, C — положение A, % = X·100/255",
+          "keepOnShort": true,
+          "signals": [
+            {
+              "id": "throttleDesired",
+              "fmt": {
+                "bix": 8,
+                "len": 8,
+                "mul": 100,
+                "div": 255,
+                "round": 1,
+                "valid": {
+                  "byte": 0,
+                  "mask": 1
+                }
+              }
+            },
+            {
+              "id": "throttleActual",
+              "fmt": {
+                "bix": 16,
+                "len": 8,
+                "mul": 100,
+                "div": 255,
+                "round": 1,
+                "valid": {
+                  "byte": 0,
+                  "mask": 2
+                }
+              }
+            }
+          ]
         }
       ]
     },
@@ -813,5 +848,11 @@
         }
       ]
     }
-  ]
+  ],
+  "exhaustSensors": {
+    "turbineIn": 1,
+    "docOut": 3,
+    "dpfOut": 4,
+    "source": "Руководство JLR L494 TDV6 Gen 2, коды датчиков температуры выхлопа: P0544/P2080 — датчик 1 банк 1 (турбина), P242A/P242B — датчик 3 (выход окислительного катализатора), P246E/P246F — датчик 4 (после DPF); датчик 2 (перед катализатором) по 0178 не отдаётся"
+  }
 }

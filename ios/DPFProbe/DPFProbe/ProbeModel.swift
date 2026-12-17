@@ -396,7 +396,7 @@ final class ProbeModel: ObservableObject {
     private var regenStartCountersPending = false
     /// Через 90 с после конца активной регенерации — снова `0434`: сбросился ли счётчик (засчитал ли ЭБУ).
     private var regenEndCheck: (start: Date, due: Date)?
-    private var regenTracker = RegenTracker()
+    private var regenTracker = RegenTracker(exhaustPositions: ProbeModel.loadedProfile?.exhaustSensors)
     /// Перепад на холостом ходу (медиана последних замеров без регенерации), кПа, и когда замерен.
     @Published private(set) var idleDeltaKPa: Double?
     /// Перепад неправдоподобен несколько опросов подряд (сбой датчика или ответа) — показываем, а не прячем.
@@ -594,7 +594,8 @@ final class ProbeModel: ObservableObject {
         link.onEvent = sink
         elm.onEvent = { [weak self] e, f in
             self?.log.write(e, f)
-            if e == "elm_unsolicited" { self?.foreignReplySeen() }
+            // Опоздавший ответ на свою же оборванную команду — не чужой (журнал тестировщика 17.12.2026).
+            if e == "elm_unsolicited", f["own_late"] as? Bool != true { self?.foreignReplySeen() }
         }
         speaker.onEvent = sink
         activity.onEvent = sink
@@ -1386,6 +1387,7 @@ final class ProbeModel: ObservableObject {
         log.write("link_state", ["state": s.rawValue])
         switch s {
         case .ready:
+            vinAutoTried = false
             // Настоящая связь с машиной — демо (если осталось включённым) выключаем, данные не смешиваем.
             if demo, running { exitDemo() }
             parkTask?.cancel()
@@ -2076,7 +2078,20 @@ final class ProbeModel: ObservableObject {
         defaults.set(vin, forKey: "vehicleVIN")
     }
 
-    /// Прочитать VIN одним стандартным запросом к двигателю (`0902`) — при открытии «Диагностики» и по кнопке.
+    /// Автоматическое чтение VIN уже было на этом подключении (сбрасывается при новом подключении).
+    /// Без этого (журнал тестировщика 17.12.2026): машина VIN не отдала → конец чтения снова включал
+    /// `canScanErrors` → экран «Ошибки» запускал чтение заново — круг раз в секунду, опрос не начинался.
+    private var vinAutoTried = false
+
+    /// Прочитать VIN сам — при открытии «Ошибок» или когда появилась связь: один раз за подключение.
+    /// Не вышло — дальше только кнопкой ↻ (`readVIN()`).
+    func readVINIfNeeded() {
+        guard storedVIN == nil, !vinAutoTried, canScanErrors, !errorScanRunning else { return }
+        vinAutoTried = true
+        readVIN()
+    }
+
+    /// Прочитать VIN одним стандартным запросом к двигателю (`0902`) — сам один раз за подключение и по кнопке.
     /// Опрос на секунду встаёт на паузу.
     func readVIN() {
         guard canScanErrors, !errorScanRunning, !vinReading else { return }
@@ -2822,6 +2837,12 @@ final class ProbeModel: ObservableObject {
     /// Подключиться снова, но не параллельно с другим приложением: пока адаптер занят — ждать.
     private func reclaimWhenFree() async {
         while running, releasedUntil != nil, link.isHeldByAnotherApp(), !Task.isCancelled {
+            // Bluetooth ещё не готов (первые доли секунды после запуска приложения iOS): занят ли адаптер,
+            // пока неизвестно — ждём молча и коротко, без уведомления «адаптер занят» (ложное 14.12.2026).
+            if !link.isBluetoothReady {
+                try? await Task.sleep(for: .seconds(1))
+                continue
+            }
             if !waitingForOtherApp {
                 waitingForOtherApp = true
                 log.write("adapter_held_by_other_app")
@@ -3555,7 +3576,8 @@ final class ProbeModel: ObservableObject {
     /// Раз за цикл опроса во время активного прожига: пробег, максимум температуры, сажа.
     private func regenTick() {
         guard regen == .active, regenTracker.current != nil else { return }
-        regenTracker.sample(at: Date(), speedKmh: speedKmh, tempC: exhaust?.maxCelsius, soot: soot?.grams)
+        regenTracker.sample(at: Date(), speedKmh: speedKmh, tempC: exhaust?.maxCelsius, soot: soot?.grams,
+                            temps: exhaust?.celsius)
         currentRegen = regenTracker.current
     }
 
@@ -3574,6 +3596,13 @@ final class ProbeModel: ObservableObject {
         if let a = r.sootStart { f["soot_start_g"] = a }
         if let b = r.sootEnd { f["soot_end_g"] = b }
         if let m = r.maxTempC { f["max_temp_c"] = m }
+        if let c = r.catalyst {
+            if let v = c.docOutC { f["doc_out_c"] = v }
+            if let v = c.docRiseC { f["doc_rise_c"] = v }
+            if let v = c.dpfOutMinusInC { f["dpf_out_minus_in_c"] = v }
+            if let v = c.reach600S { f["doc_600_s"] = v }
+            f["doc_samples"] = c.samples
+        }
         log.write("regen_record", f)
     }
 
